@@ -1,0 +1,49 @@
+- name: Provision AutoDL RTX PRO 6000 for LingBot-World + VLM
+  hosts: autodl
+  remote_user: root
+  vars:
+    work_dir: /root/autodl-tmp/app
+    model_dir: /root/autodl-tmp/models
+    hf_home: /root/autodl-tmp/hf
+    uv_cache: /root/autodl-tmp/uv-cache
+
+  tasks:
+    - name: Install system tools (tmux, rsync)
+      ansible.builtin.apt:
+        name: [tmux, rsync]
+        state: present
+        update_cache: true
+
+    - name: Install uv
+      ansible.builtin.shell: |
+        command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+      args:
+        executable: /bin/bash
+
+    - name: Sync server code to data disk
+      ansible.posix.synchronize:
+        src: ../server/
+        dest: "{{ work_dir }}/"
+        rsync_opts: ["--exclude=.venv", "--exclude=__pycache__"]
+
+    - name: Install Python dependencies via uv
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        export UV_CACHE_DIR="{{ uv_cache }}"
+        cd "{{ work_dir }}"
+        uv sync --frozen
+      args:
+        executable: /bin/bash
+
+    - name: Download split LingBot-World 2.0 checkpoints
+      ansible.builtin.shell: |
+        source /etc/network_turbo
+        export HF_HOME="{{ hf_home }}"
+        export PATH="$HOME/.local/bin:$PATH"
+        cd "{{ work_dir }}"
+        uv run huggingface-cli download robbyant/lingbot-world-v2-14b-causal-fast \
+          --local-dir "{{ model_dir }}/lingbot-14b-shared"
+        uv run huggingface-cli download robbyant/lingbot-world-v2-1.3b-causal-fast \
+          --local-dir "{{ model_dir }}/lingbot-1.3b/transformers"
+      args:
+        executable: /bin/bash
