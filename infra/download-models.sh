@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET="${MODEL_DIR}/lingbot-world-v2-14b-causal-fast-diffusers"
+MODEL_NAME="lingbot-world-v2-14b-causal-fast-diffusers"
+TARGET="${MODEL_DIR}/${MODEL_NAME}"
+ARCHIVE="${ARCHIVE_DIR:-}/${MODEL_NAME}.tar"
+
+if [ -n "${ARCHIVE_DIR:-}" ] && [ -f "$ARCHIVE" ]; then
+  mkdir -p "$MODEL_DIR"
+  tar -xf "$ARCHIVE" -C "$MODEL_DIR"
+  echo "Ready: $TARGET"
+  exit 0
+fi
+
 TRANSFORMER_DIR="$TARGET/transformer"
 
 if [ -f /etc/network_turbo ]; then

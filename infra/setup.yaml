@@ -2,14 +2,17 @@
   hosts: all
   remote_user: root
   vars:
-    model_dir: /root/autodl-tmp/models
-    hf_home: /root/autodl-tmp/hf
-    uv_cache: /root/autodl-tmp/uv-cache
+    archive_dir: /root/autodl-fs
+    data_dir: /root/autodl-tmp
+    model_dir: "{{ data_dir }}/models"
+    hf_home: "{{ data_dir }}/hf"
+    uv_cache: "{{ data_dir }}/uv-cache"
+    venv: "{{ data_dir }}/csc4140-venv"
 
   tasks:
     - name: Install system tools
       ansible.builtin.apt:
-        name: [rsync, fish, htop, btop, curl, ca-certificates]
+        name: [rsync, fish, htop, btop, curl, ca-certificates, tree]
         state: present
         update_cache: true
 
@@ -26,6 +29,33 @@
       args:
         executable: /bin/bash
         creates: /usr/local/bin/uv
+
+    - name: Set up the SGLang Python environment
+      environment:
+        UV_CACHE_DIR: "{{ uv_cache }}"
+      block:
+        - name: Create the SGLang virtual environment
+          ansible.builtin.command:
+            argv:
+              - /usr/local/bin/uv
+              - venv
+              - --python
+              - "3.12"
+              - "{{ venv }}"
+            creates: "{{ venv }}/bin/python"
+
+        - name: Install SGLang and client dependencies
+          ansible.builtin.command:
+            argv:
+              - /usr/local/bin/uv
+              - pip
+              - install
+              - --python
+              - "{{ venv }}/bin/python"
+              - --prerelease=allow
+              - "sglang[diffusion]"
+              - msgspec
+              - websocket-client
 
     - name: Create root's Fish configuration directory
       ansible.builtin.file:
@@ -59,3 +89,4 @@
         UV_CACHE_DIR: "{{ uv_cache }}"
         HF_HOME: "{{ hf_home }}"
         MODEL_DIR: "{{ model_dir }}"
+        ARCHIVE_DIR: "{{ archive_dir }}"
