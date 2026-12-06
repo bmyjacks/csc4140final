@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcurl4-openssl-dev \
     fish \
     vim \
-    tree
+    tree \
+    curl
 
 RUN printf '\numask 022\n' >> /etc/bash.bashrc \
     && printf 'umask 022\n' > /etc/profile.d/umask.sh \
