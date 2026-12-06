@@ -1,5 +1,0 @@
-## Download models
-
-```
-
-```

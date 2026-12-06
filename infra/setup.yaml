@@ -1,49 +1,61 @@
-- name: Provision AutoDL RTX PRO 6000 for LingBot-World + VLM
-  hosts: autodl
+- name: setup
+  hosts: all
   remote_user: root
   vars:
-    work_dir: /root/autodl-tmp/app
     model_dir: /root/autodl-tmp/models
     hf_home: /root/autodl-tmp/hf
     uv_cache: /root/autodl-tmp/uv-cache
 
   tasks:
-    - name: Install system tools (tmux, rsync)
+    - name: Install system tools
       ansible.builtin.apt:
-        name: [tmux, rsync]
+        name: [rsync, fish, htop, btop, curl, ca-certificates]
         state: present
         update_cache: true
 
+    - name: Set root's login shell to Fish
+      ansible.builtin.user:
+        name: root
+        shell: /usr/bin/fish
+
     - name: Install uv
       ansible.builtin.shell: |
-        command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+        set -o pipefail
+        curl -fsSL https://astral.sh/uv/install.sh |
+          env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 /bin/sh
       args:
         executable: /bin/bash
+        creates: /usr/local/bin/uv
 
-    - name: Sync server code to data disk
-      ansible.posix.synchronize:
-        src: ../server/
-        dest: "{{ work_dir }}/"
-        rsync_opts: ["--exclude=.venv", "--exclude=__pycache__"]
+    - name: Create root's Fish configuration directory
+      ansible.builtin.file:
+        path: /root/.config/fish/conf.d
+        state: directory
+        mode: '0700'
 
-    - name: Install Python dependencies via uv
-      ansible.builtin.shell: |
-        export PATH="$HOME/.local/bin:$PATH"
-        export UV_CACHE_DIR="{{ uv_cache }}"
-        cd "{{ work_dir }}"
-        uv sync --frozen
-      args:
+    - name: Configure uv and Hugging Face environment variables in Fish
+      vars:
+        fish_escape: '\'
+        escaped_path: >-
+          {{ item.path | replace(fish_escape, fish_escape * 2) | replace("'", fish_escape ~ "'") }}
+      ansible.builtin.copy:
+        dest: "/root/.config/fish/conf.d/{{ item.filename }}"
+        mode: '0600'
+        content: |
+          set -gx {{ item.name }} '{{ escaped_path }}'
+      loop:
+        - name: UV_CACHE_DIR
+          path: "{{ uv_cache }}"
+          filename: uv-cache.fish
+        - name: HF_HOME
+          path: "{{ hf_home }}"
+          filename: hf-home.fish
+
+    - name: Download models
+      ansible.builtin.script:
+        cmd: download-models.sh
         executable: /bin/bash
-
-    - name: Download split LingBot-World 2.0 checkpoints
-      ansible.builtin.shell: |
-        source /etc/network_turbo
-        export HF_HOME="{{ hf_home }}"
-        export PATH="$HOME/.local/bin:$PATH"
-        cd "{{ work_dir }}"
-        uv run huggingface-cli download robbyant/lingbot-world-v2-14b-causal-fast \
-          --local-dir "{{ model_dir }}/lingbot-14b-shared"
-        uv run huggingface-cli download robbyant/lingbot-world-v2-1.3b-causal-fast \
-          --local-dir "{{ model_dir }}/lingbot-1.3b/transformers"
-      args:
-        executable: /bin/bash
+      environment:
+        UV_CACHE_DIR: "{{ uv_cache }}"
+        HF_HOME: "{{ hf_home }}"
+        MODEL_DIR: "{{ model_dir }}"
