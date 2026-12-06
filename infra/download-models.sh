@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET="$MODEL_DIR/lingbot-world-v2-14b-causal-fast-diffusers"
+TARGET="${MODEL_DIR}/lingbot-world-v2-14b-causal-fast-diffusers"
 TRANSFORMER_DIR="$TARGET/transformer"
 
 if [ -f /etc/network_turbo ]; then
   source /etc/network_turbo
 fi
+export HF_HOME="${HF_HOME}"
 
 # 1. Shared assets (T5, VAE, tokenizer, scheduler, configs) without 14B DiT shards
 uvx --from huggingface-hub hf download robbyant/lingbot-world-v2-14b-causal-fast-diffusers \

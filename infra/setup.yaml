@@ -42,7 +42,7 @@
         dest: "/root/.config/fish/conf.d/{{ item.filename }}"
         mode: '0600'
         content: |
-          set -gx {{ item.name }} '{{ escaped_path }}'
+          set -q {{ item.name }}; or set -gx {{ item.name }} '{{ escaped_path }}'
       loop:
         - name: UV_CACHE_DIR
           path: "{{ uv_cache }}"
