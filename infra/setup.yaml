@@ -16,6 +16,29 @@
         state: present
         update_cache: true
 
+    - name: Install Zellij
+      vars:
+        zellij_version: v0.46.1
+        zellij_arch: "{{ ansible_facts['architecture'] }}"
+        zellij_checksums:
+          x86_64: f3819946d8fd129b46c68890413168bf3abe13f797e620627d7d569b7565f0bf
+          aarch64: c0d303cc8a8af1ac3ffb41be5b96fecdb7658ac0131ea03902039bcc4a0fc7cd
+      environment:
+        ZELLIJ_URL: "https://github.com/zellij-org/zellij/releases/download/{{ zellij_version }}/zellij-no-web-{{ zellij_arch }}-unknown-linux-musl.tar.gz"
+        ZELLIJ_SHA256: "{{ zellij_checksums[zellij_arch] }}"
+      ansible.builtin.shell: |
+        set -e
+        tmp_dir=$(mktemp -d /usr/local/bin/.zellij.XXXXXXXX)
+        trap 'rm -rf -- "$tmp_dir"' EXIT
+        curl -fsSL "$ZELLIJ_URL" -o "$tmp_dir/zellij.tar.gz"
+        printf '%s  %s\n' "$ZELLIJ_SHA256" "$tmp_dir/zellij.tar.gz" | sha256sum --check
+        tar -xzf "$tmp_dir/zellij.tar.gz" -C "$tmp_dir" zellij
+        chmod 0755 "$tmp_dir/zellij"
+        mv -f "$tmp_dir/zellij" /usr/local/bin/zellij
+      args:
+        executable: /bin/bash
+        creates: /usr/local/bin/zellij
+
     - name: Set root's login shell to Fish
       ansible.builtin.user:
         name: root
@@ -30,7 +53,7 @@
         executable: /bin/bash
         creates: /usr/local/bin/uv
 
-    - name: Set up the SGLang Python environment
+    - name: Set up the SGLang environment and models
       environment:
         UV_CACHE_DIR: "{{ uv_cache }}"
       block:
@@ -44,18 +67,49 @@
               - "{{ venv }}"
             creates: "{{ venv }}/bin/python"
 
-        - name: Install SGLang and client dependencies
+        - name: Start installing SGLang and client dependencies
           ansible.builtin.command:
             argv:
               - /usr/local/bin/uv
               - pip
               - install
+              - --default-index
+              - https://mirrors.cernet.edu.cn/pypi/web/simple
               - --python
               - "{{ venv }}/bin/python"
               - --prerelease=allow
               - "sglang[diffusion]"
               - msgspec
               - websocket-client
+          async: 7200
+          poll: 0
+          register: sglang_install_job
+          when: not ansible_check_mode
+
+        - name: Prepare models while dependencies install
+          ansible.builtin.script:
+            cmd: download-models.sh
+            executable: /bin/bash
+          environment:
+            HF_HOME: "{{ hf_home }}"
+            MODEL_DIR: "{{ model_dir }}"
+            ARCHIVE_DIR: "{{ archive_dir }}"
+
+      always:
+        - name: Wait for the SGLang dependency install
+          ansible.builtin.async_status:
+            jid: "{{ sglang_install_job.ansible_job_id }}"
+          register: sglang_install_result
+          until: sglang_install_result is finished
+          retries: 250
+          delay: 30
+          when: sglang_install_job.ansible_job_id is defined
+
+        - name: Clean up the completed installation job
+          ansible.builtin.async_status:
+            jid: "{{ sglang_install_job.ansible_job_id }}"
+            mode: cleanup
+          when: sglang_install_job.ansible_job_id is defined
 
     - name: Create root's Fish configuration directory
       ansible.builtin.file:
@@ -80,13 +134,3 @@
         - name: HF_HOME
           path: "{{ hf_home }}"
           filename: hf-home.fish
-
-    - name: Download models
-      ansible.builtin.script:
-        cmd: download-models.sh
-        executable: /bin/bash
-      environment:
-        UV_CACHE_DIR: "{{ uv_cache }}"
-        HF_HOME: "{{ hf_home }}"
-        MODEL_DIR: "{{ model_dir }}"
-        ARCHIVE_DIR: "{{ archive_dir }}"
