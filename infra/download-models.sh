@@ -13,10 +13,6 @@ if [ -n "${ARCHIVE_DIR:-}" ] && [ -f "$ARCHIVE" ]; then
 fi
 
 TRANSFORMER_DIR="$TARGET/transformer"
-
-if [ -f /etc/network_turbo ]; then
-  source /etc/network_turbo
-fi
 export HF_HOME="${HF_HOME}"
 
 # 1. Shared assets (T5, VAE, tokenizer, scheduler, configs) without 14B DiT shards
