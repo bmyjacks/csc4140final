@@ -2,10 +2,8 @@
   hosts: all
   remote_user: root
   vars:
-    archive_dir: ""
+    model_source: download
     data_dir: /opt/dlami/nvme
-    model_dir: "{{ data_dir }}/models"
-    hf_home: "{{ data_dir }}/hf"
     uv_cache: "{{ data_dir }}/uv-cache"
     venv: "{{ data_dir }}/csc4140-venv"
 
@@ -40,10 +38,5 @@
 
     - name: Prepare LingBot World models
       ansible.builtin.script:
-        cmd: download-models.sh
+        cmd: "download-models.sh {{ model_source | quote }}"
         executable: /bin/bash
-      environment:
-        HF_HOME: "{{ hf_home }}"
-        MODEL_DIR: "{{ model_dir }}"
-        ARCHIVE_DIR: "{{ archive_dir }}"
-        UV_CACHE_DIR: "{{ uv_cache }}"
