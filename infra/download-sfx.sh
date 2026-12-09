@@ -12,11 +12,13 @@ download_sfx() (
 )
 
 pull_sfx() {
-  local bucket_arn="arn:aws:s3:::csc4140-045787334109-ap-south-1-an"
-  local archive=/opt/dlami/nvme/hf.tar
+  local bucket="csc4140-045787334109-ap-south-1-an"
+  local filename=hf.tar
+  local data_dir=/opt/dlami/nvme
+  local archive="$data_dir/$filename"
 
-  s5cmd cp --show-progress "s3://${bucket_arn#arn:aws:s3:::}/hf.tar" "$archive" &&
-    tar -xf "$archive"
+  s5cmd cp --show-progress "s3://$bucket/$filename" "$archive" &&
+    tar -xf "$archive" -C "$data_dir"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
