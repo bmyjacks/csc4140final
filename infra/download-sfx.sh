@@ -17,7 +17,7 @@ pull_sfx() {
   local data_dir=/opt/dlami/nvme
   local archive="$data_dir/$filename"
 
-  s5cmd cp --show-progress "s3://$bucket/$filename" "$archive" &&
+  aws s3 cp "s3://$bucket/$filename" "$archive" &&
     tar -xf "$archive" -C "$data_dir"
 }
 

@@ -7,6 +7,7 @@ download_models() (
   local transformer_dir="$target/transformer"
   export HF_HOME=/opt/dlami/nvme/hf
   export UV_CACHE_DIR=/opt/dlami/nvme/uv-cache
+  export HF_TOKEN=""
 
   # 1. Shared assets (T5, VAE, tokenizer, scheduler, configs) without 14B DiT shards
   uvx --from huggingface-hub hf download "robbyant/$model_name" \
@@ -38,14 +39,10 @@ EOF
 
 pull_models() {
   local bucket="csc4140-045787334109-ap-south-1-an"
-  local filename=lingbot-world-v2-14b-causal-fast-diffusers.tar
   local model_dir=/opt/dlami/nvme/models
-  local archive="$model_dir/$filename"
 
-  mkdir -p "$model_dir" &&
-    s5cmd cp --show-progress "s3://$bucket/$filename" "$archive" &&
-    tar -xf "$archive" -C "$model_dir" &&
-    echo "Ready: $model_dir/${filename%.tar}"
+  aws s3 sync "s3://$bucket/models/" "$model_dir/" &&
+    echo "Ready: $model_dir"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

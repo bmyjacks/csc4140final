@@ -38,5 +38,5 @@
 
     - name: Prepare LingBot World models
       ansible.builtin.script:
-        cmd: "download-models.sh {{ model_source | quote }}"
+        cmd: "download-lingbot.sh {{ model_source | quote }}"
         executable: /bin/bash
