@@ -4,7 +4,7 @@ set -euo pipefail
 export SGLANG_LINGBOT_ENABLE_INTERACTIVE_KV_WINDOW=true
 
 sglang serve \
-  --model-path /root/autodl-tmp/models/lingbot-world-v2-14b-causal-fast-diffusers \
+  --model-path /opt/dlami/nvme/models/lingbot-world-v2-14b-causal-fast-diffusers \
   --pipeline-class-name LingBotWorldCausalDMDPipeline \
   --num-gpus 1 \
   --dit-precision bf16 \

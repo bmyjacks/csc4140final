@@ -1,0 +1,69 @@
+- name: Set up host infrastructure
+  hosts: all
+  remote_user: root
+
+  tasks:
+    - name: Install system tools
+      ansible.builtin.apt:
+        name: [rsync, htop, curl, ca-certificates, tree]
+        state: present
+        update_cache: true
+
+    - name: Install Zellij
+      vars:
+        zellij_version: v0.46.1
+        zellij_arch: "{{ ansible_facts['architecture'] }}"
+        zellij_checksums:
+          x86_64: f3819946d8fd129b46c68890413168bf3abe13f797e620627d7d569b7565f0bf
+          aarch64: c0d303cc8a8af1ac3ffb41be5b96fecdb7658ac0131ea03902039bcc4a0fc7cd
+      environment:
+        ZELLIJ_URL: "https://github.com/zellij-org/zellij/releases/download/{{ zellij_version }}/zellij-no-web-{{ zellij_arch }}-unknown-linux-musl.tar.gz"
+        ZELLIJ_SHA256: "{{ zellij_checksums[zellij_arch] }}"
+      ansible.builtin.shell: |
+        set -e
+        tmp_dir=$(mktemp -d /usr/local/bin/.zellij.XXXXXXXX)
+        trap 'rm -rf -- "$tmp_dir"' EXIT
+        curl -fsSL "$ZELLIJ_URL" -o "$tmp_dir/zellij.tar.gz"
+        printf '%s  %s\n' "$ZELLIJ_SHA256" "$tmp_dir/zellij.tar.gz" | sha256sum --check
+        tar -xzf "$tmp_dir/zellij.tar.gz" -C "$tmp_dir" zellij
+        chmod 0755 "$tmp_dir/zellij"
+        mv -f "$tmp_dir/zellij" /usr/local/bin/zellij
+      args:
+        executable: /bin/bash
+        creates: /usr/local/bin/zellij
+
+    - name: Install s5cmd
+      vars:
+        s5cmd_version: "2.3.0"
+        s5cmd_builds:
+          x86_64:
+            suffix: Linux-64bit
+            sha256: de0fdbfa3aceae55e069ba81a0fc17b2026567637603734a387b2fca06c299b4
+          aarch64:
+            suffix: Linux-arm64
+            sha256: 1439f0d00ecedcd2a2f1f2c6749bbb0152b2257bf5086f29646ec8ae38798e24
+        s5cmd_build: "{{ s5cmd_builds[ansible_facts['architecture']] }}"
+      environment:
+        S5CMD_URL: "https://github.com/peak/s5cmd/releases/download/v{{ s5cmd_version }}/s5cmd_{{ s5cmd_version }}_{{ s5cmd_build.suffix }}.tar.gz"
+        S5CMD_SHA256: "{{ s5cmd_build.sha256 }}"
+      ansible.builtin.shell: |
+        set -e
+        tmp_dir=$(mktemp -d /usr/local/bin/.s5cmd.XXXXXXXX)
+        trap 'rm -rf -- "$tmp_dir"' EXIT
+        curl -fsSL "$S5CMD_URL" -o "$tmp_dir/s5cmd.tar.gz"
+        printf '%s  %s\n' "$S5CMD_SHA256" "$tmp_dir/s5cmd.tar.gz" | sha256sum --check
+        tar -xzf "$tmp_dir/s5cmd.tar.gz" -C "$tmp_dir" s5cmd
+        chmod 0755 "$tmp_dir/s5cmd"
+        mv -f "$tmp_dir/s5cmd" /usr/local/bin/s5cmd
+      args:
+        executable: /bin/bash
+        creates: /usr/local/bin/s5cmd
+
+    - name: Install uv
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fsSL https://astral.sh/uv/install.sh |
+          env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 /bin/sh
+      args:
+        executable: /bin/bash
+        creates: /usr/local/bin/uv

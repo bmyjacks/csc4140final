@@ -99,8 +99,9 @@ def main() -> None:
     parser.add_argument(
         "--seed",
         type=Path,
-        default=Path(
-            "/root/autodl-tmp/models/lingbot-world-v2-14b-causal-fast-diffusers/assets/teaser.png"
+        default=(
+            Path("/opt/dlami/nvme/models")
+            / "lingbot-world-v2-14b-causal-fast-diffusers/assets/teaser.png"
         ),
     )
     parser.add_argument(

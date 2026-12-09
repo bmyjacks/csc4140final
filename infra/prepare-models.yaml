@@ -1,0 +1,49 @@
+- name: Set up the SGLang environment and prepare models
+  hosts: all
+  remote_user: root
+  vars:
+    archive_dir: ""
+    data_dir: /opt/dlami/nvme
+    model_dir: "{{ data_dir }}/models"
+    hf_home: "{{ data_dir }}/hf"
+    uv_cache: "{{ data_dir }}/uv-cache"
+    venv: "{{ data_dir }}/csc4140-venv"
+
+  tasks:
+    - name: Set up the SGLang environment
+      environment:
+        UV_CACHE_DIR: "{{ uv_cache }}"
+      block:
+        - name: Create the SGLang virtual environment
+          ansible.builtin.command:
+            argv:
+              - /usr/local/bin/uv
+              - venv
+              - --python
+              - "3.12"
+              - "{{ venv }}"
+            creates: "{{ venv }}/bin/python"
+
+        - name: Install SGLang and client dependencies
+          ansible.builtin.command:
+            argv:
+              - /usr/local/bin/uv
+              - pip
+              - install
+              - --python
+              - "{{ venv }}/bin/python"
+              - --prerelease=allow
+              - "sglang[diffusion]"
+              - msgspec
+              - websocket-client
+          when: not ansible_check_mode
+
+    - name: Prepare LingBot World models
+      ansible.builtin.script:
+        cmd: download-models.sh
+        executable: /bin/bash
+      environment:
+        HF_HOME: "{{ hf_home }}"
+        MODEL_DIR: "{{ model_dir }}"
+        ARCHIVE_DIR: "{{ archive_dir }}"
+        UV_CACHE_DIR: "{{ uv_cache }}"

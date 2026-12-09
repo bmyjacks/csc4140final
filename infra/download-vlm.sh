@@ -3,8 +3,8 @@ set -euo pipefail
 
 MODEL_NAME="Qwen/Qwen4-35B-A3B-FP8"
 MODEL_BASENAME="${MODEL_NAME##*/}"
-MODEL_DIR="${MODEL_DIR:-/root/autodl-tmp/models}"
-ARCHIVE_DIR="${ARCHIVE_DIR-/root/autodl-fs}"
+MODEL_DIR="${MODEL_DIR:-/opt/dlami/nvme/models}"
+ARCHIVE_DIR="${ARCHIVE_DIR:-}"
 TARGET="${MODEL_DIR}/${MODEL_BASENAME}"
 ARCHIVE="${ARCHIVE_DIR}/${MODEL_BASENAME}.tar"
 
@@ -19,8 +19,8 @@ if [ -n "$ARCHIVE_DIR" ] && [ -f "$ARCHIVE" ]; then
   exit 0
 fi
 
-export HF_HOME="${HF_HOME:-/root/autodl-tmp/hf}"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-/root/autodl-tmp/uv-cache}"
+export HF_HOME="${HF_HOME:-/opt/dlami/nvme/hf}"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-/opt/dlami/nvme/uv-cache}"
 export HF_ENDPOINT=https://hf-mirror.com
 
 uvx --from huggingface-hub hf download "$MODEL_NAME" \
