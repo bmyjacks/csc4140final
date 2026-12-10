@@ -2,7 +2,8 @@
 
 ## Demo hardware
 
-The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO 6000 GPUs.
+The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO
+6000 GPUs, using the AWS Deep Learning AMI (DLAMI) for Ubuntu, release 26.06.
 
 For initial testing, the LingBot World, Qwen4, and Stable Audio launchers
 all use GPU 0. Run their smoke tests one at a time.
@@ -19,15 +20,22 @@ all use GPU 0. Run their smoke tests one at a time.
 ## Prepare the model host
 
 [`infra/prepare-models.yaml`](infra/prepare-models.yaml) sets up the SGLang
-environment, pulls the LingBot, Qwen4, and Stable Audio models from S3, then
-starts and smoke-tests each service in turn. Leave demo ports `30000`–`30002`
-free when running the playbook.
+environment and pulls the LingBot, Qwen4, and Stable Audio models from S3.
+
+Run [`infra/smoke-test.yaml`](infra/smoke-test.yaml) separately after preparing
+the host. It starts and tests each service in turn; leave ports `30000`–`30002`
+free.
+
+```bash
+ansible-playbook -i path/to/inventory infra/prepare-models.yaml
+ansible-playbook -i path/to/inventory infra/smoke-test.yaml
+```
 
 ## Run a standalone smoke test
 
 Run any of these on the model host after the weights are available. Each
-command starts and stops only its own service. The playbook calls these same
-scripts after preparing the models.
+command starts and stops only its own service. The smoke-test playbook calls
+these same scripts.
 
 ```bash
 ./server/lingbot/smoke-test.sh
@@ -49,6 +57,15 @@ With the SGLang environment active, start LingBot:
 ```bash
 ./server/lingbot/launch.sh
 ```
+
+For FlashInfer kernel builds, the launcher checks for a compiler and headers
+in `/opt/pytorch/cuda` (AWS PyTorch DLAMI), `/usr/local/cuda`, and
+`/usr/local/cuda-13.2`, in that order. It prints the toolkit it selects.
+If the DLAMI provides only a versioned CUDA runtime, the launcher creates a
+`libcudart.so` link under `/opt/dlami/nvme/work/flashinfer-link/` and adds that
+directory to the linker search path for both FlashInfer and SGLang JIT.
+The CUDA version shown by `nvidia-smi` reports driver support, not the
+installed compiler version.
 
 In a second terminal with the same environment active, run the LingBot smoke
 test. It requests one chunk and saves its first WebP frame under
