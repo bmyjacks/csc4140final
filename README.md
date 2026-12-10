@@ -77,8 +77,12 @@ test. It requests one chunk and saves its first WebP frame under
 
 ## Test Qwen4 frame analysis
 
-After preparing the models, start the VLM with a Qwen4-compatible
-SGLang build on `PATH`:
+After preparing the models, start the VLM. On first launch, it installs a
+pinned [Qwen4-compatible SGLang build](https://github.com/sgl-project/sglang/pull/55182)
+into `/opt/dlami/nvme/work/qwen4-venv`, separate from the LingBot environment.
+Like LingBot, the launcher uses the host CUDA Toolkit for kernel builds when
+it finds one. If the toolkit lacks `libcudart.so`, the launcher adds a linker
+alias pointing to Qwen4's CUDA runtime.
 
 ```bash
 ./server/vlm/launch.sh
