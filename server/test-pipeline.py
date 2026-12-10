@@ -2,16 +2,14 @@
 """End-to-end WebSocket + optional VLM concurrency test for LingBot-World 2.0."""
 
 import argparse
-import base64
 import concurrent.futures
-import json
 import sys
 import time
-import urllib.request
 from pathlib import Path
 
 import msgspec.msgpack
 import websocket
+from vlm.frame_status import MODEL, query_vlm
 
 ACTIONS = [["W"], ["W", "D"], ["W", "A"], ["S"]]
 FRAMES_PER_REQUEST = 16
@@ -57,40 +55,6 @@ def read_webp_batch(ws: websocket.WebSocket, header: dict) -> list[bytes]:
     return frames
 
 
-def query_vlm(vlm_url: str, model: str, webp_bytes: bytes) -> tuple[float, str]:
-    t0 = time.perf_counter()
-    b64 = base64.b64encode(webp_bytes).decode("ascii")
-    payload = {
-        "model": model,
-        "max_tokens": 32,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": 'Return JSON only: {"scene": "<3 words>", "hazard": false}',
-                    },
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/webp;base64,{b64}"},
-                    },
-                ],
-            }
-        ],
-    }
-    req = urllib.request.Request(
-        f"{vlm_url.rstrip('/')}/v1/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-    dt_ms = (time.perf_counter() - t0) * 1000
-    text = body["choices"][0]["message"]["content"].strip()
-    return dt_ms, text
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -117,7 +81,7 @@ def main() -> None:
         default=None,
         help="Optional VLM base URL, e.g. http://127.0.0.1:30001",
     )
-    parser.add_argument("--vlm-model", default="Qwen/Qwen2.5-VL-7B-Instruct")
+    parser.add_argument("--vlm-model", default=MODEL)
     args = parser.parse_args()
 
     if args.chunks < 1:
@@ -246,8 +210,13 @@ def main() -> None:
     print(f"Saved frames: {args.out_dir.resolve()}")
 
     for idx, fut in vlm_futures:
-        dt_ms, text = fut.result()
+        try:
+            dt_ms, text = fut.result()
+        except (OSError, ValueError) as exc:
+            sys.exit(f"VLM failed on chunk {idx}: {exc}")
         print(f"VLM [chunk {idx}]: {dt_ms:.0f} ms -> {text}")
+    if args.vlm_url and not vlm_futures:
+        sys.exit("No LingBot WebP frames were available for VLM analysis")
     pool.shutdown()
 
 
