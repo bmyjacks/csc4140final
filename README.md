@@ -39,6 +39,9 @@ LingBot saves a WebP frame under `/opt/dlami/nvme/work/smoke_frames/`, Qwen4
 checks both bundled WebP fixtures, and Stable Audio saves a three-second WAV
 to `/opt/dlami/nvme/work/sfx-test.wav`.
 
+The SFX launcher installs the CUDA 12.8 PyTorch wheels in the Stable Audio
+environment for the RTX PRO 6000 Blackwell GPUs.
+
 ## Test LingBot video generation
 
 With the SGLang environment active, start LingBot:

@@ -4,6 +4,7 @@ set -euo pipefail
 sfx_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 work_dir="/opt/dlami/nvme/work"
 stable_audio_dir="$work_dir/stable-audio-3"
+venv="$stable_audio_dir/.venv"
 
 export CUDA_VISIBLE_DEVICES=0
 export HF_HOME="/opt/dlami/nvme/hf"
@@ -17,6 +18,14 @@ if [[ ! -f "$stable_audio_dir/pyproject.toml" || ! -f "$stable_audio_dir/stable_
 fi
 
 cd -- "$work_dir"
-exec uv run --project "$stable_audio_dir" --no-dev --with fastapi --with uvicorn \
-	uvicorn sfx_api:app --app-dir "$sfx_dir" \
+if [[ ! -x "$venv/bin/python" ]]; then
+	uv venv --python 3.10 "$venv"
+fi
+
+# The upstream CUDA 12.6 wheels lack kernels for the demo's Blackwell GPUs.
+uv pip install --python "$venv/bin/python" --no-sources --torch-backend cu128 \
+	"torch==2.7.1+cu128" "torchaudio==2.7.1+cu128" \
+	--editable "$stable_audio_dir" fastapi uvicorn
+
+exec "$venv/bin/python" -m uvicorn sfx_api:app --app-dir "$sfx_dir" \
 	--host 127.0.0.1 --port 30002 --workers 1
