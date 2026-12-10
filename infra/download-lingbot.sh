@@ -39,10 +39,12 @@ EOF
 
 pull_models() {
   local bucket="csc4140-045787334109-ap-south-1-an"
+  local model_name=lingbot-world-v2-14b-causal-fast-diffusers
   local model_dir=/opt/dlami/nvme/models
+  local target="$model_dir/$model_name"
 
-  aws s3 sync "s3://$bucket/models/" "$model_dir/" &&
-    echo "Ready: $model_dir"
+  aws s3 sync "s3://$bucket/models/$model_name/" "$target/" &&
+    echo "Ready: $target"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
