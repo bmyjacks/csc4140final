@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""End-to-end WebSocket + optional VLM concurrency test for LingBot-World 2.0."""
+"""Smoke-test LingBot World 2.0 video generation over WebSocket."""
 
 import argparse
-import concurrent.futures
 import sys
 import time
 from pathlib import Path
 
 import msgspec.msgpack
 import websocket
-from vlm.frame_status import MODEL, query_vlm
 
 ACTIONS = [["W"], ["W", "D"], ["W", "A"], ["S"]]
 FRAMES_PER_REQUEST = 16
@@ -56,7 +54,7 @@ def read_webp_batch(ws: websocket.WebSocket, header: dict) -> list[bytes]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--ws-url", default="ws://127.0.0.1:30000/v1/realtime_video/generate"
     )
@@ -71,17 +69,11 @@ def main() -> None:
     parser.add_argument(
         "--prompt", default="Ancient stone ruins under clear sky, smooth camera motion."
     )
-    parser.add_argument("--chunks", type=int, default=5)
+    parser.add_argument("--chunks", type=int, default=1)
     parser.add_argument("--size", default="832x480")
     parser.add_argument(
         "--out-dir", type=Path, default=Path("/opt/dlami/nvme/work/smoke_frames")
     )
-    parser.add_argument(
-        "--vlm-url",
-        default=None,
-        help="Optional VLM base URL, e.g. http://127.0.0.1:30001",
-    )
-    parser.add_argument("--vlm-model", default=MODEL)
     args = parser.parse_args()
 
     if args.chunks < 1:
@@ -91,8 +83,6 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     ws = websocket.create_connection(args.ws_url, timeout=300)
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=2)
-    vlm_futures: list[tuple[int, concurrent.futures.Future]] = []
     chunk_times: list[float] = []
     chunk_frames: list[int] = []
 
@@ -118,7 +108,7 @@ def main() -> None:
     try:
         for i in range(1, args.chunks + 1):
             n_frames = 0
-            last_frame: bytes | None = None
+            saved_frame = False
 
             while True:
                 raw = ws.recv()
@@ -142,9 +132,14 @@ def main() -> None:
                     read_webp_batch(ws, msg) if is_batch else extract_webp_frames(msg)
                 )
                 if frames:
-                    if last_frame is None:
+                    if any(
+                        frame[:4] != b"RIFF" or frame[8:12] != b"WEBP"
+                        for frame in frames
+                    ):
+                        raise ValueError("Expected WebP frame data")
+                    if not saved_frame:
                         (args.out_dir / f"chunk_{i:02d}.webp").write_bytes(frames[0])
-                    last_frame = frames[-1]
+                        saved_frame = True
                     n_frames += len(frames)
                 elif is_frame_message:
                     n_frames += 1
@@ -156,6 +151,8 @@ def main() -> None:
                         (frames or is_frame_message) and n_frames >= FRAMES_PER_REQUEST
                     )
                 if chunk_complete:
+                    if not saved_frame:
+                        raise ValueError("Chunk finished without a WebP frame")
                     dt = time.perf_counter() - t0
                     chunk_times.append(dt)
                     chunk_frames.append(n_frames)
@@ -163,16 +160,6 @@ def main() -> None:
                         f"Chunk {i}/{args.chunks}: {n_frames} frames in {dt:.2f}s ({n_frames / dt:.2f} FPS)"
                     )
                     break
-
-            if args.vlm_url and last_frame:
-                vlm_futures.append(
-                    (
-                        i,
-                        pool.submit(
-                            query_vlm, args.vlm_url, args.vlm_model, last_frame
-                        ),
-                    )
-                )
 
             if i < args.chunks:
                 t0 = time.perf_counter()
@@ -208,16 +195,6 @@ def main() -> None:
             f"Steady state: {sum(steady_t) / len(steady_t):.2f} s/chunk ({sum(steady_f) / sum(steady_t):.2f} FPS)"
         )
     print(f"Saved frames: {args.out_dir.resolve()}")
-
-    for idx, fut in vlm_futures:
-        try:
-            dt_ms, text = fut.result()
-        except (OSError, ValueError) as exc:
-            sys.exit(f"VLM failed on chunk {idx}: {exc}")
-        print(f"VLM [chunk {idx}]: {dt_ms:.0f} ms -> {text}")
-    if args.vlm_url and not vlm_futures:
-        sys.exit("No LingBot WebP frames were available for VLM analysis")
-    pool.shutdown()
 
 
 if __name__ == "__main__":

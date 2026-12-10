@@ -2,7 +2,7 @@
   hosts: all
   remote_user: root
   vars:
-    model_source: download
+    model_source: pull
     data_dir: /opt/dlami/nvme
     uv_cache: "{{ data_dir }}/uv-cache"
     venv: "{{ data_dir }}/csc4140-venv"
@@ -36,7 +36,50 @@
               - websocket-client
           when: not ansible_check_mode
 
-    - name: Prepare LingBot World models
+    - name: Prepare LingBot World, Qwen4, and Stable Audio models
       ansible.builtin.script:
-        cmd: "download-lingbot.sh {{ model_source | quote }}"
+        cmd: "{{ item }} {{ model_source | quote }}"
         executable: /bin/bash
+      loop:
+        - download-lingbot.sh
+        - download-vlm.sh
+        - download-sfx.sh
+
+    - name: Smoke-test the prepared models
+      when: not ansible_check_mode
+      block:
+        - name: Create the work directory
+          ansible.builtin.file:
+            path: "{{ data_dir }}/work"
+            state: directory
+            mode: "0755"
+
+        - name: Create a temporary smoke-test directory
+          ansible.builtin.tempfile:
+            path: "{{ data_dir }}/work"
+            prefix: smoke-test-
+            state: directory
+          register: smoke_dir
+
+        - name: Stage server launchers, tests, and fixtures
+          ansible.builtin.copy:
+            src: ../server/
+            dest: "{{ smoke_dir.path }}/server/"
+
+        - name: Run the LingBot, Qwen4, and Stable Audio smoke tests
+          environment:
+            PATH: "{{ venv }}/bin:/usr/local/bin:{{ ansible_facts['env']['PATH'] }}"
+          ansible.builtin.script:
+            cmd: "smoke-test.py {{ smoke_dir.path | quote }}"
+            executable: "{{ venv }}/bin/python"
+          register: smoke_result
+
+        - name: Show smoke-test results
+          ansible.builtin.debug:
+            var: smoke_result.stdout_lines
+      always:
+        - name: Remove the temporary smoke-test directory
+          ansible.builtin.file:
+            path: "{{ smoke_dir.path }}"
+            state: absent
+          when: smoke_dir.path is defined

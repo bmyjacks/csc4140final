@@ -15,17 +15,40 @@ The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO 600
 
 | Port    | Service                            | Endpoint or usage                                                                                                              |
 | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `30000` | LingBot World video generation     | WebSocket `/v1/realtime_video/generate`, started by [`server/launch-lingbot.sh`](server/launch-lingbot.sh).                    |
+| `30000` | LingBot World video generation     | WebSocket `/v1/realtime_video/generate`, started by [`server/lingbot/launch.sh`](server/lingbot/launch.sh).                    |
 | `30001` | Qwen4 vision-language model (VLM)  | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
 | `30002` | Stable Audio 3 Small SFX           | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
 | `8765`  | Local mock relay and WebGPU viewer | Open `http://127.0.0.1:8765`. See the [client README](client/README.md) for launch instructions.                               |
 
-## Analyze LingBot frames with Qwen4
+## Prepare the model host
 
-With a Qwen4-compatible SGLang build on `PATH`, prepare the weights and start the VLM on GPU 2:
+[`infra/prepare-models.yaml`](infra/prepare-models.yaml) sets up the SGLang
+environment, pulls the LingBot, Qwen4, and Stable Audio models from S3, then
+starts and smoke-tests each service in turn. Leave demo ports `30000`–`30002`
+free when running the playbook.
+
+## Test LingBot video generation
+
+With the SGLang environment active, start LingBot:
 
 ```bash
-bash infra/download-vlm.sh pull
+./server/lingbot/launch.sh
+```
+
+In a second terminal with the same environment active, run the LingBot smoke
+test. It requests one chunk and saves its first WebP frame under
+`/opt/dlami/nvme/work/smoke_frames/`.
+
+```bash
+./server/lingbot/test-lingbot.py
+```
+
+## Test Qwen4 frame analysis
+
+After preparing the models, start the VLM on GPU 2 with a Qwen4-compatible
+SGLang build on `PATH`:
+
+```bash
 ./server/vlm/launch.sh
 ```
 
@@ -39,8 +62,5 @@ prints the result for comparison.
 ./server/vlm/test-vlm.sh --frame server/vlm/fixtures/lava-blocked-passage.webp
 ```
 
-With LingBot running, test video generation separately:
-
-```bash
-python3 server/test-pipeline.py --chunks 1
-```
+To analyze a generated frame, pass `/opt/dlami/nvme/work/smoke_frames/chunk_01.webp`
+to the VLM smoke test.

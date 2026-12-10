@@ -6,7 +6,7 @@ export SGLANG_LINGBOT_ENABLE_INTERACTIVE_KV_WINDOW=true
 mkdir -p /opt/dlami/nvme/work
 cd /opt/dlami/nvme/work
 
-sglang serve \
+exec sglang serve \
 	--model-path /opt/dlami/nvme/models/lingbot-world-v2-14b-causal-fast-diffusers \
 	--pipeline-class-name LingBotWorldCausalDMDPipeline \
 	--num-gpus 1 \
