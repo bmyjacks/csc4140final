@@ -69,14 +69,23 @@
         - name: Run the LingBot, Qwen4, and Stable Audio smoke tests
           environment:
             PATH: "{{ venv }}/bin:/usr/local/bin:{{ ansible_facts['env']['PATH'] }}"
-          ansible.builtin.script:
-            cmd: "smoke-test.py {{ smoke_dir.path | quote }}"
-            executable: "{{ venv }}/bin/python"
+          ansible.builtin.command:
+            chdir: "{{ smoke_dir.path }}/server"
+            argv: "{{ item }}"
+          loop:
+            - ["/bin/bash", "lingbot/smoke-test.sh", "--out-dir", "{{ smoke_dir.path }}/smoke_frames"]
+            - ["/bin/bash", "vlm/smoke-test.sh"]
+            - ["/bin/bash", "sfx/smoke-test.sh", "--output", "{{ smoke_dir.path }}/sfx-test.wav"]
+          loop_control:
+            label: "{{ item[1] }}"
           register: smoke_result
 
         - name: Show smoke-test results
           ansible.builtin.debug:
-            var: smoke_result.stdout_lines
+            msg: "{{ item.stdout_lines }}"
+          loop: "{{ smoke_result.results }}"
+          loop_control:
+            label: "{{ item.item[1] }}"
       always:
         - name: Remove the temporary smoke-test directory
           ansible.builtin.file:

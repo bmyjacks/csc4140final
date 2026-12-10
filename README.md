@@ -4,12 +4,8 @@
 
 The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO 6000 GPUs.
 
-| GPU | Demo workload                                |
-| --- | -------------------------------------------- |
-| `0` | LingBot World video generation               |
-| `1` | Reserved for flexible use                    |
-| `2` | Qwen4 vision-language model                  |
-| `3` | Stable Audio 3 Small SFX and other workloads |
+For initial testing, the LingBot World, Qwen4, and Stable Audio launchers
+all use GPU 0. Run their smoke tests one at a time.
 
 ## Service ports
 
@@ -26,6 +22,22 @@ The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO 600
 environment, pulls the LingBot, Qwen4, and Stable Audio models from S3, then
 starts and smoke-tests each service in turn. Leave demo ports `30000`–`30002`
 free when running the playbook.
+
+## Run a standalone smoke test
+
+Run any of these on the model host after the weights are available. Each
+command starts and stops only its own service. The playbook calls these same
+scripts after preparing the models.
+
+```bash
+./server/lingbot/smoke-test.sh
+./server/vlm/smoke-test.sh
+./server/sfx/smoke-test.sh
+```
+
+LingBot saves a WebP frame under `/opt/dlami/nvme/work/smoke_frames/`, Qwen4
+checks both bundled WebP fixtures, and Stable Audio saves a three-second WAV
+to `/opt/dlami/nvme/work/sfx-test.wav`.
 
 ## Test LingBot video generation
 
@@ -45,7 +57,7 @@ test. It requests one chunk and saves its first WebP frame under
 
 ## Test Qwen4 frame analysis
 
-After preparing the models, start the VLM on GPU 2 with a Qwen4-compatible
+After preparing the models, start the VLM with a Qwen4-compatible
 SGLang build on `PATH`:
 
 ```bash

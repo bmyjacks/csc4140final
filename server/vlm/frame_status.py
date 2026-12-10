@@ -65,20 +65,25 @@ def query_vlm(vlm_url: str, model: str, webp_bytes: bytes) -> tuple[float, str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--frame", type=Path, required=True, help="WebP image to analyze"
+        "--frame",
+        type=Path,
+        action="append",
+        required=True,
+        help="WebP image to analyze (repeatable)",
     )
     parser.add_argument("--vlm-url", default="http://127.0.0.1:30001")
     parser.add_argument("--vlm-model", default=MODEL)
     args = parser.parse_args()
 
     try:
-        frame = args.frame.read_bytes()
-        if frame[:4] != b"RIFF" or frame[8:12] != b"WEBP":
-            raise ValueError(f"Expected a WebP image: {args.frame}")
-        dt_ms, text = query_vlm(args.vlm_url, args.vlm_model, frame)
+        for path in args.frame:
+            frame = path.read_bytes()
+            if frame[:4] != b"RIFF" or frame[8:12] != b"WEBP":
+                raise ValueError(f"Expected a WebP image: {path}")
+            dt_ms, text = query_vlm(args.vlm_url, args.vlm_model, frame)
+            print(f"{path}: {text} ({dt_ms:.0f} ms)")
     except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
         sys.exit(f"VLM smoke test failed: {exc}")
-    print(f"{args.frame}: {text} ({dt_ms:.0f} ms)")
 
 
 if __name__ == "__main__":

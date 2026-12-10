@@ -5,6 +5,7 @@ sfx_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 work_dir="/opt/dlami/nvme/work"
 stable_audio_dir="$work_dir/stable-audio-3"
 
+export CUDA_VISIBLE_DEVICES=0
 export HF_HOME="/opt/dlami/nvme/hf"
 export HF_HUB_CACHE="$HF_HOME/hub"
 export HF_HUB_OFFLINE=1

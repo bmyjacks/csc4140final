@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export CUDA_VISIBLE_DEVICES=0
 export SGLANG_LINGBOT_ENABLE_INTERACTIVE_KV_WINDOW=true
 
 mkdir -p /opt/dlami/nvme/work

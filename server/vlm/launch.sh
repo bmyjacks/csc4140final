@@ -3,7 +3,7 @@ set -euo pipefail
 
 work_dir="/opt/dlami/nvme/work"
 model_path="/opt/dlami/nvme/models/Qwen4-35B-A3B-FP8"
-export CUDA_VISIBLE_DEVICES=2
+export CUDA_VISIBLE_DEVICES=0
 export HF_HOME="/opt/dlami/nvme/hf"
 
 if [[ ! -f "$model_path/config.json" ]]; then
