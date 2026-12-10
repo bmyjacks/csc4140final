@@ -1,6 +1,8 @@
 :root {
   color-scheme: dark;
-  font: 14px system-ui, sans-serif;
+  font:
+    14px system-ui,
+    sans-serif;
   background: #0c1017;
   color: #edf0f5;
 }
@@ -18,7 +20,8 @@ body {
   display: block;
 }
 
-#scene-status, #source {
+#scene-status,
+#source {
   position: fixed;
   margin: 0;
   background: #101722;
@@ -29,8 +32,10 @@ body {
   right: 12px;
   bottom: 12px;
   padding: 7px 10px;
-  font: 11px ui-monospace, monospace;
-  letter-spacing: .12em;
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
 }
 
 #scene-status {

@@ -21,13 +21,13 @@ Then open the same localhost URL on the laptop. For a hosted viewer, serve the p
 
 Both streams are server-to-browser WebSockets. The browser uses `ws:` on localhost and `wss:` when the page is served over HTTPS. It does not send application messages.
 
-| Route | Message |
-| --- | --- |
-| `/frames` | One complete WebP per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence. |
+| Route           | Message                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/frames`       | One complete WebP per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence.                        |
 | `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
 
 ```json
-{"hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3}
+{ "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }
 ```
 
 HP and Stamina are finite numbers between zero and their respective positive maxima. Player Level is a positive integer. If a feed closes or delivers no usable data for five seconds, the viewer preserves the last good data and reconnects that feed independently. Before the first valid snapshot, the HUD shows placeholders.

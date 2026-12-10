@@ -63,10 +63,15 @@ fn meter(x: f32, fraction: f32, fill: vec3f) -> vec3f {
 
 export async function createRenderer(canvas) {
   if (!navigator.gpu) {
-    throw new Error("WebGPU is unavailable. Open the viewer in a WebGPU-capable browser on localhost or HTTPS.");
+    throw new Error(
+      "WebGPU is unavailable. Open the viewer in a WebGPU-capable browser on localhost or HTTPS.",
+    );
   }
   const adapter = await navigator.gpu.requestAdapter();
-  if (!adapter) throw new Error("No WebGPU adapter found. Check that browser graphics acceleration is enabled.");
+  if (!adapter)
+    throw new Error(
+      "No WebGPU adapter found. Check that browser graphics acceleration is enabled.",
+    );
   const device = await adapter.requestDevice();
   const context = canvas.getContext("webgpu");
   const format = navigator.gpu.getPreferredCanvasFormat();
@@ -78,7 +83,10 @@ export async function createRenderer(canvas) {
     vertex: { module, entryPoint: "vertex" },
     fragment: { module, entryPoint: "fragment", targets: [{ format }] },
   });
-  const sampler = device.createSampler({ minFilter: "linear", magFilter: "linear" });
+  const sampler = device.createSampler({
+    minFilter: "linear",
+    magFilter: "linear",
+  });
   const uniforms = device.createBuffer({
     size: 8 * Float32Array.BYTES_PER_ELEMENT,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -89,7 +97,9 @@ export async function createRenderer(canvas) {
     return device.createTexture({
       size: [width, height],
       format: "rgba8unorm",
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST |
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_DST |
         GPUTextureUsage.RENDER_ATTACHMENT,
     });
   }
@@ -126,7 +136,11 @@ export async function createRenderer(canvas) {
       sceneTexture = imageTexture(width, height);
       bindings = bindTextures();
     }
-    device.queue.copyExternalImageToTexture({ source: frame }, { texture: sceneTexture }, [width, height]);
+    device.queue.copyExternalImageToTexture(
+      { source: frame },
+      { texture: sceneTexture },
+      [width, height],
+    );
     return true;
   }
 
@@ -137,7 +151,13 @@ export async function createRenderer(canvas) {
     text.font = "600 12px system-ui, sans-serif";
     text.fillStyle = status === "offline" ? "#ffcd8c" : "#b9c8d9";
     text.textAlign = "left";
-    text.fillText({ waiting: "WAITING FOR HUD", live: "PLAYER", offline: "HUD OFFLINE" }[status], 16, 25);
+    text.fillText(
+      { waiting: "WAITING FOR HUD", live: "PLAYER", offline: "HUD OFFLINE" }[
+        status
+      ],
+      16,
+      25,
+    );
     text.textAlign = "right";
     text.fillStyle = "#f3f5fa";
     text.fillText(`LEVEL ${state?.playerLevel ?? "—"}`, 264, 25, 106);
@@ -156,35 +176,58 @@ export async function createRenderer(canvas) {
       text.fillText(state ? `${value} / ${max}` : "—", 264, y, 170);
     }
     device.queue.copyExternalImageToTexture(
-      { source: labels }, { texture: hudTexture }, [labels.width, labels.height],
+      { source: labels },
+      { texture: hudTexture },
+      [labels.width, labels.height],
     );
   }
 
   function draw() {
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
-    const pixelRatio = Math.min(window.devicePixelRatio, maxSize / width, maxSize / height);
+    const pixelRatio = Math.min(
+      window.devicePixelRatio,
+      maxSize / width,
+      maxSize / height,
+    );
     const pixelWidth = Math.max(1, Math.round(width * pixelRatio));
     const pixelHeight = Math.max(1, Math.round(height * pixelRatio));
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
-    const aspectRatio = width / height / (sceneTexture.width / sceneTexture.height);
+    const aspectRatio =
+      width / height / (sceneTexture.width / sceneTexture.height);
     const margin = Math.min(24, width * 0.04, height * 0.04);
-    const scale = Math.min(1, (width - 2 * margin) / HUD_WIDTH, (height - 2 * margin) / HUD_HEIGHT);
-    device.queue.writeBuffer(uniforms, 0, new Float32Array([
-      width, height, scale, margin,
-      Math.min(1, aspectRatio), Math.min(1, 1 / aspectRatio), hp, stamina,
-    ]));
+    const scale = Math.min(
+      1,
+      (width - 2 * margin) / HUD_WIDTH,
+      (height - 2 * margin) / HUD_HEIGHT,
+    );
+    device.queue.writeBuffer(
+      uniforms,
+      0,
+      new Float32Array([
+        width,
+        height,
+        scale,
+        margin,
+        Math.min(1, aspectRatio),
+        Math.min(1, 1 / aspectRatio),
+        hp,
+        stamina,
+      ]),
+    );
 
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{
-        view: context.getCurrentTexture().createView(),
-        loadOp: "clear",
-        storeOp: "store",
-        clearValue: [0, 0, 0, 1],
-      }],
+      colorAttachments: [
+        {
+          view: context.getCurrentTexture().createView(),
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: [0, 0, 0, 1],
+        },
+      ],
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);

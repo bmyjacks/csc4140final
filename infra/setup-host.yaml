@@ -5,7 +5,7 @@
   tasks:
     - name: Install system tools
       ansible.builtin.apt:
-        name: [rsync, htop, curl, ca-certificates, tree]
+        name: [rsync, htop, curl, ca-certificates, tree, git]
         state: present
         update_cache: true
 

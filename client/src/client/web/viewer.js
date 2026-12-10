@@ -22,7 +22,8 @@ function connectFeed(path, receive, offline, signal) {
     const current = new WebSocket(url);
     socket = current;
     current.binaryType = "arraybuffer";
-    const active = () => current.readyState === WebSocket.OPEN && !signal.aborted;
+    const active = () =>
+      current.readyState === WebSocket.OPEN && !signal.aborted;
     const startWatchdog = () => {
       clearTimeout(watchdog);
       watchdog = setTimeout(() => current.close(), 5000);
@@ -45,11 +46,15 @@ function connectFeed(path, receive, offline, signal) {
     });
   }
 
-  signal.addEventListener("abort", () => {
-    clearTimeout(reconnect);
-    clearTimeout(watchdog);
-    socket.close();
-  }, { once: true });
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(reconnect);
+      clearTimeout(watchdog);
+      socket.close();
+    },
+    { once: true },
+  );
   connect();
 }
 
@@ -90,10 +95,15 @@ async function start() {
 
   function updateHud(nextState, status) {
     state = nextState;
-    const message = { waiting: "Waiting for HUD", live: "HUD online", offline: "HUD offline" }[status];
+    const message = {
+      waiting: "Waiting for HUD",
+      live: "HUD online",
+      offline: "HUD offline",
+    }[status];
     if (hudStatus.textContent !== message) hudStatus.textContent = message;
     if (state) {
-      accessibleState.textContent = `HP ${state.hp} of ${state.maxHp}. ` +
+      accessibleState.textContent =
+        `HP ${state.hp} of ${state.maxHp}. ` +
         `Stamina ${state.stamina} of ${state.maxStamina}. Player Level ${state.playerLevel}.`;
     }
     renderer.setHud(state, status);
@@ -108,7 +118,9 @@ async function start() {
       if (!active()) continue;
       let frame;
       try {
-        frame = await createImageBitmap(new Blob([data], { type: "image/webp" }));
+        frame = await createImageBitmap(
+          new Blob([data], { type: "image/webp" }),
+        );
       } catch {
         // A corrupt image should not interrupt playback of subsequent frames.
         continue;
@@ -142,22 +154,37 @@ async function start() {
 
   showSceneStatus("Waiting for Scene Frames…");
   updateHud(null, "waiting");
-  connectFeed("/player-state", (data, active, healthy) => {
-    const snapshot = readPlayerState(data);
-    if (!snapshot || !active()) return;
-    healthy();
-    updateHud(snapshot, "live");
-  }, () => updateHud(state, "offline"), feeds.signal);
+  connectFeed(
+    "/player-state",
+    (data, active, healthy) => {
+      const snapshot = readPlayerState(data);
+      if (!snapshot || !active()) return;
+      healthy();
+      updateHud(snapshot, "live");
+    },
+    () => updateHud(state, "offline"),
+    feeds.signal,
+  );
 
-  connectFeed("/frames", (data, active, healthy) => {
-    if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024) return;
-    // Keep one pending image when decoding falls behind; WebP frames are independent.
-    pendingFrame = { data, active, healthy };
-    if (!decoding) void decodeFrames();
-  }, () => {
-    sceneOnline = false;
-    showSceneStatus(hasFrame ? "Scene offline · showing last frame" : "Scene offline · reconnecting…");
-  }, feeds.signal);
+  connectFeed(
+    "/frames",
+    (data, active, healthy) => {
+      if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
+        return;
+      // Keep one pending image when decoding falls behind; WebP frames are independent.
+      pendingFrame = { data, active, healthy };
+      if (!decoding) void decodeFrames();
+    },
+    () => {
+      sceneOnline = false;
+      showSceneStatus(
+        hasFrame
+          ? "Scene offline · showing last frame"
+          : "Scene offline · reconnecting…",
+      );
+    },
+    feeds.signal,
+  );
 }
 
 start().catch((error) => showSceneStatus(error.message));

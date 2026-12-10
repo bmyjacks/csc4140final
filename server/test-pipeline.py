@@ -109,7 +109,9 @@ def main() -> None:
     )
     parser.add_argument("--chunks", type=int, default=5)
     parser.add_argument("--size", default="832x480")
-    parser.add_argument("--out-dir", type=Path, default=Path("./smoke_frames"))
+    parser.add_argument(
+        "--out-dir", type=Path, default=Path("/opt/dlami/nvme/work/smoke_frames")
+    )
     parser.add_argument(
         "--vlm-url",
         default=None,
@@ -172,7 +174,9 @@ def main() -> None:
 
                 is_batch = mtype in ("frame_batch", "frame_batch_header")
                 is_frame_message = mtype in ("frame", "video_frame")
-                frames = read_webp_batch(ws, msg) if is_batch else extract_webp_frames(msg)
+                frames = (
+                    read_webp_batch(ws, msg) if is_batch else extract_webp_frames(msg)
+                )
                 if frames:
                     if last_frame is None:
                         (args.out_dir / f"chunk_{i:02d}.webp").write_bytes(frames[0])

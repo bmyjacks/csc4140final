@@ -6,8 +6,8 @@ INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
 ARCHIVE="$ARCHIVE_DIR/zellij-no-web-x86_64-unknown-linux-gnu.tar.gz"
 
 if [ ! -f "$ARCHIVE" ]; then
-  printf 'Zellij archive not found: %s\n' "$ARCHIVE" >&2
-  exit 1
+	printf 'Zellij archive not found: %s\n' "$ARCHIVE" >&2
+	exit 1
 fi
 
 mkdir -p "$INSTALL_DIR"

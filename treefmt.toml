@@ -1,0 +1,34 @@
+[formatter.markdown]
+command = "prettier"
+options = ["--write", "--prose-wrap", "preserve"]
+includes = ["*.md"]
+
+[formatter.nix]
+command = "nixfmt"
+options = ["-s"]
+includes = ["*.nix"]
+
+[formatter.python]
+command = "ruff"
+options = ["format"]
+includes = ["*.py", "*.pyi"]
+
+[formatter.shell]
+command = "shfmt"
+options = ["-w"]
+includes = ["*.sh"]
+
+[formatter.toml]
+command = "taplo"
+options = ["fmt"]
+includes = ["*.toml"]
+
+[formatter.web]
+command = "prettier"
+options = ["--write"]
+includes = ["*.html", "*.css", "*.js"]
+
+[formatter.yaml]
+command = "prettier"
+options = ["--write"]
+includes = ["*.yaml", "*.yml"]

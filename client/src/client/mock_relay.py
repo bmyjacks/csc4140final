@@ -42,17 +42,59 @@ def mock_frames():
     draw.ellipse((367, 99, 465, 197), fill="#f9b58b")
 
     ridges = [
-        ("#52435f", [(0, 211), (100, 164), (196, 235), (269, 204), (346, 257),
-                     (430, 223), (490, 246), (601, 161), (665, 218), (734, 186), (832, 220)]),
-        ("#393447", [(0, 224), (77, 211), (125, 243), (216, 226), (310, 272),
-                     (416, 285), (492, 256), (578, 235), (642, 250), (724, 211), (832, 239)]),
-        ("#292938", [(0, 262), (95, 242), (187, 267), (284, 270), (416, 288),
-                     (485, 279), (644, 266), (766, 244), (832, 245)]),
+        (
+            "#52435f",
+            [
+                (0, 211),
+                (100, 164),
+                (196, 235),
+                (269, 204),
+                (346, 257),
+                (430, 223),
+                (490, 246),
+                (601, 161),
+                (665, 218),
+                (734, 186),
+                (832, 220),
+            ],
+        ),
+        (
+            "#393447",
+            [
+                (0, 224),
+                (77, 211),
+                (125, 243),
+                (216, 226),
+                (310, 272),
+                (416, 285),
+                (492, 256),
+                (578, 235),
+                (642, 250),
+                (724, 211),
+                (832, 239),
+            ],
+        ),
+        (
+            "#292938",
+            [
+                (0, 262),
+                (95, 242),
+                (187, 267),
+                (284, 270),
+                (416, 288),
+                (485, 279),
+                (644, 266),
+                (766, 244),
+                (832, 245),
+            ],
+        ),
     ]
     for color, points in ridges:
         draw.polygon([*points, (WIDTH, HEIGHT), (0, HEIGHT)], fill=color)
-    draw.polygon([(0, 298), (416, HORIZON), (WIDTH, 298), (WIDTH, HEIGHT), (0, HEIGHT)],
-                 fill="#45343e")
+    draw.polygon(
+        [(0, 298), (416, HORIZON), (WIDTH, 298), (WIDTH, HEIGHT), (0, HEIGHT)],
+        fill="#45343e",
+    )
     draw.polygon([(416, HORIZON), (730, HEIGHT), (102, HEIGHT)], fill="#202737")
     draw.line([(416, HORIZON), (102, HEIGHT)], fill="#a36b65", width=2)
     draw.line([(416, HORIZON), (730, HEIGHT)], fill="#a36b65", width=2)
@@ -66,9 +108,15 @@ def mock_frames():
             near = depth + 0.055
             top = HORIZON + (HEIGHT - HORIZON) * depth**2
             bottom = HORIZON + (HEIGHT - HORIZON) * near**2
-            draw.polygon([(416 - 4 * depth, top), (416 + 4 * depth, top),
-                          (416 + 4 * near, bottom), (416 - 4 * near, bottom)],
-                         fill="#e8caaa")
+            draw.polygon(
+                [
+                    (416 - 4 * depth, top),
+                    (416 + 4 * depth, top),
+                    (416 + 4 * near, bottom),
+                    (416 - 4 * near, bottom),
+                ],
+                fill="#e8caaa",
+            )
         with BytesIO() as output:
             image.save(output, format="WEBP", quality=82, method=0)
             frames.append(output.getvalue())
@@ -77,8 +125,10 @@ def mock_frames():
 
 async def run(port):
     frames = mock_frames()
-    assets = {route: ((WEB_ROOT / file).read_text(encoding="utf-8"), content_type)
-              for route, (file, content_type) in ASSETS.items()}
+    assets = {
+        route: ((WEB_ROOT / file).read_text(encoding="utf-8"), content_type)
+        for route, (file, content_type) in ASSETS.items()
+    }
     loop = asyncio.get_running_loop()
     started = loop.time()
 
@@ -104,21 +154,30 @@ async def run(port):
                     await asyncio.sleep(1 / FPS)
                 else:
                     tick = int(elapsed)
-                    await connection.send(json.dumps({
-                        "hp": 100 - tick % 8 * 6,
-                        "maxHp": 100,
-                        "stamina": 100 - tick % 10 * 9,
-                        "maxStamina": 100,
-                        "playerLevel": 1 + tick // 30,
-                    }))
+                    await connection.send(
+                        json.dumps(
+                            {
+                                "hp": 100 - tick % 8 * 6,
+                                "maxHp": 100,
+                                "stamina": 100 - tick % 10 * 9,
+                                "maxStamina": 100,
+                                "playerLevel": 1 + tick // 30,
+                            }
+                        )
+                    )
                     await asyncio.sleep(1)
         except ConnectionClosed:
             pass
 
     async with serve(
-        stream, "127.0.0.1", port, process_request=serve_http, compression=None,
+        stream,
+        "127.0.0.1",
+        port,
+        process_request=serve_http,
+        compression=None,
         origins=[f"http://127.0.0.1:{port}", f"http://localhost:{port}"],
-        max_size=1024, max_queue=1,
+        max_size=1024,
+        max_queue=1,
     ):
         print(f"Mock viewer: http://127.0.0.1:{port}", flush=True)
         await asyncio.Future()
