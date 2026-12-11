@@ -5,16 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LingBot World Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css?v=frame-debug" />
-    <script type="module" src="/viewer.js?v=bitrate-kbps"></script>
+    <link rel="stylesheet" href="/style.css?v=input-debug" />
+    <script type="module" src="/viewer.js?v=input-debug"></script>
   </head>
   <body>
     <main>
       <canvas id="scene" aria-label="Game scene"></canvas>
-      <details id="frame-debug" open>
+      <details id="input-debug" class="debug-panel" open>
+        <summary>
+          Input debug
+          <span id="local-keys" class="debug-summary-value" aria-live="polite"
+            >—</span
+          >
+        </summary>
+        <dl>
+          <dt>Relay input</dt>
+          <dd id="input-relay-status">Unavailable</dd>
+        </dl>
+        <p>Last 5 WASD presses. Newest on the right.</p>
+      </details>
+      <details id="frame-debug" class="debug-panel" open>
         <summary>
           Frame debug
-          <span id="frame-status" role="status">NO FRAMES</span>
+          <span id="frame-status" class="debug-summary-value" role="status"
+            >NO FRAMES</span
+          >
         </summary>
         <dl>
           <dt>Local UTC</dt>

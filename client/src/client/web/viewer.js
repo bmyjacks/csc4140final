@@ -10,8 +10,29 @@ const frameSize = document.querySelector("#frame-size");
 const frameDelay = document.querySelector("#frame-delay");
 const frameAge = document.querySelector("#frame-age");
 const frameDetail = document.querySelector("#frame-detail");
+const localKeys = document.querySelector("#local-keys");
+const inputRelayStatus = document.querySelector("#input-relay-status");
 const hudStatus = document.querySelector("#hud-status");
 const accessibleState = document.querySelector("#player-state");
+const keyHistory = [];
+let sendClockInput;
+
+function setClockInput(send) {
+  sendClockInput = send;
+  inputRelayStatus.textContent = send ? "Ready" : "Unavailable";
+}
+
+function recordKey(event) {
+  if (event.repeat || event.isComposing) return;
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  const key = event.key.toUpperCase();
+  if (!["W", "A", "S", "D"].includes(key)) return;
+
+  if (keyHistory.length === 5) keyHistory.shift();
+  keyHistory.push(key);
+  localKeys.textContent = keyHistory.join(" ");
+  sendClockInput?.(JSON.stringify({ type: "key", key }));
+}
 
 function updateLocalClock() {
   localClock.textContent = new Date().toISOString().slice(11, 23);
@@ -67,11 +88,18 @@ function connectFeed(url, receive, offline, signal, timeout = 5000) {
 
     startWatchdog();
     current.addEventListener("message", ({ data }) => {
-      receive(data, active, () => {
-        if (!active()) return;
-        delay = 500;
-        startWatchdog();
-      });
+      receive(
+        data,
+        active,
+        () => {
+          if (!active()) return;
+          delay = 500;
+          startWatchdog();
+        },
+        (message) => {
+          if (active()) current.send(message);
+        },
+      );
     });
     current.addEventListener("close", (event) => {
       clearTimeout(watchdog);
@@ -220,6 +248,7 @@ async function start() {
   window.addEventListener("resize", scheduleDraw);
   renderer.lost.then(() => {
     feeds.abort();
+    setClockInput(undefined);
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
@@ -243,9 +272,14 @@ async function start() {
   );
 
   showSceneStatus(false, "Waiting for relay frames…");
+  frameStream.searchParams.set("clock-input", "1");
   connectFeed(
     frameStream,
-    (data, active, healthy) => {
+    (data, active, healthy, send) => {
+      if (data === "clock-input-v1") {
+        setClockInput(send);
+        return;
+      }
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
       receivedBytes += data.byteLength;
@@ -254,6 +288,7 @@ async function start() {
       if (!decoding) void decodeFrames();
     },
     ({ code, reason }) => {
+      setClockInput(undefined);
       sceneOnline = false;
       drawnFrames = 0;
       receivedBytes = 0;
@@ -275,5 +310,6 @@ async function start() {
   );
 }
 
+window.addEventListener("keydown", recordKey);
 updateLocalClock();
 start().catch((error) => showSceneStatus(false, error.message));

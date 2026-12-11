@@ -20,42 +20,60 @@ body {
   display: block;
 }
 
-#frame-debug {
+.debug-panel {
   position: fixed;
   z-index: 1;
-  right: 12px;
   bottom: 12px;
-  width: min(21rem, calc(100% - 24px));
   box-sizing: border-box;
   background: #101722;
   border: 1px solid #445165;
 }
 
-#frame-debug summary {
+#frame-debug {
+  right: 12px;
+  width: min(21rem, calc(100% - 24px));
+}
+
+#input-debug {
+  left: 12px;
+  width: min(17rem, calc(100% - 24px));
+}
+
+@media (max-width: 580px) {
+  #input-debug {
+    top: min(148px, 26dvh);
+    bottom: auto;
+  }
+}
+
+.debug-panel summary {
   padding: 10px 12px;
   cursor: pointer;
   font-weight: 600;
 }
 
-#frame-debug summary:focus-visible {
+.debug-panel summary:focus-visible {
   outline: 2px solid #9fc8ee;
   outline-offset: 2px;
 }
 
-#frame-status {
+.debug-summary-value {
   float: right;
-  color: #ffcc85;
   font:
     12px/1.6 ui-monospace,
     monospace;
   letter-spacing: 0.05em;
 }
 
+#frame-status {
+  color: #ffcc85;
+}
+
 #frame-status[data-live="true"] {
   color: #a7e2ba;
 }
 
-#frame-debug dl {
+.debug-panel dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 5px 12px;
@@ -65,12 +83,12 @@ body {
   font-size: 12px;
 }
 
-#frame-debug dt,
-#frame-detail {
+.debug-panel dt,
+.debug-panel p {
   color: #a9b7cb;
 }
 
-#frame-debug dd {
+.debug-panel dd {
   margin: 0;
   overflow-wrap: anywhere;
   font:
@@ -78,7 +96,7 @@ body {
     monospace;
 }
 
-#frame-detail {
+.debug-panel p {
   margin: 0 12px 10px;
   font-size: 12px;
   overflow-wrap: anywhere;

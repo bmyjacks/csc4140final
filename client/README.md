@@ -30,14 +30,24 @@ plus:
 
 ## Browser-facing protocol
 
-Both streams are server-to-browser WebSockets. For same-origin routes, the
-browser uses `ws:` for HTTP and `wss:` for HTTPS. It does not send application
-messages.
+For same-origin WebSocket routes, the browser uses `ws:` for HTTP and `wss:`
+for HTTPS.
 
 | Route           | Message                                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/frames`       | One complete WebP per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence.                        |
 | `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
+
+For the keyboard round-trip test, the viewer adds `clock-input=1` to the
+frame WebSocket query. Only time mode replies with the text message
+`clock-input-v1`. After that reply, the viewer sends a text message such as
+`{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.
+Time mode draws the last five presses for that connection into the WebP
+frames. Other frame messages remain binary.
+The separate **Input debug** panel shows the last five presses detected by
+the browser, even with no relay, and whether the relay accepts key input.
+Compare it with the list drawn into the clock frames. The browser history
+survives a reconnection; the relay starts a fresh history for each connection.
 
 ```json
 { "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }

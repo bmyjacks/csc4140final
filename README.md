@@ -95,6 +95,10 @@ of 832×480. Compare it with a local UTC
 clock for a visual latency check. Clock skew between machines affects that
 comparison. Clock mode needs no model or GPU.
 
+With the viewer focused, tap **W**, **A**, **S**, or **D**. The relay draws the
+five most recent presses, oldest first, into subsequent clock frames. This
+also works through the SSH tunnel and lets you see the input round trip.
+
 ### Test LingBot mode with dummy frames
 
 Stop clock mode first. Run these commands in separate terminals:
