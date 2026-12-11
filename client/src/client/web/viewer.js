@@ -1,13 +1,22 @@
 import { createRenderer } from "./renderer.js";
 
 const canvas = document.querySelector("#scene");
-const sceneStatus = document.querySelector("#scene-status");
+const sceneStatus = document.querySelector("#frame-status");
+const localClock = document.querySelector("#local-clock");
 const frameEndpoint = document.querySelector("#frame-endpoint");
-const frameCount = document.querySelector("#frame-count");
+const frameFps = document.querySelector("#frame-fps");
+const frameBitrate = document.querySelector("#frame-bitrate");
 const frameSize = document.querySelector("#frame-size");
+const frameDelay = document.querySelector("#frame-delay");
+const frameAge = document.querySelector("#frame-age");
 const frameDetail = document.querySelector("#frame-detail");
 const hudStatus = document.querySelector("#hud-status");
 const accessibleState = document.querySelector("#player-state");
+
+function updateLocalClock() {
+  localClock.textContent = new Date().toISOString().slice(11, 23);
+  requestAnimationFrame(updateLocalClock);
+}
 
 function showSceneStatus(live, detail = "") {
   const status = live ? "LIVE FRAMES" : "NO FRAMES";
@@ -113,16 +122,45 @@ async function start() {
   const feeds = new AbortController();
   let animationFrame;
   let state = null;
-  let uploadedFrames = 0;
+  let uploadedFrame;
+  let lastDrawnAt;
+  let drawnFrames = 0;
+  let receivedBytes = 0;
+  let sampledAt = performance.now();
   let sceneOnline = false;
   let pendingFrame;
   let decoding = false;
+
+  const statsTimer = setInterval(() => {
+    const now = performance.now();
+    const elapsed = now - sampledAt;
+    const fps = ((1000 * drawnFrames) / elapsed).toFixed(1);
+    const bitrate = `${((8 * receivedBytes) / elapsed).toFixed(1)} Kbps`;
+    if (frameFps.textContent !== fps) frameFps.textContent = fps;
+    if (frameBitrate.textContent !== bitrate)
+      frameBitrate.textContent = bitrate;
+    if (lastDrawnAt !== undefined) {
+      frameAge.textContent = `${((now - lastDrawnAt) / 1000).toFixed(1)} s`;
+    }
+    drawnFrames = 0;
+    receivedBytes = 0;
+    sampledAt = now;
+  }, 1000);
 
   function scheduleDraw() {
     if (animationFrame !== undefined) return;
     animationFrame = requestAnimationFrame(() => {
       animationFrame = undefined;
       renderer.draw();
+      if (!uploadedFrame) return;
+      const { receivedAt, dimensions } = uploadedFrame;
+      uploadedFrame = undefined;
+      lastDrawnAt = performance.now();
+      if (frameAge.textContent === "—") frameAge.textContent = "0.0 s";
+      frameDelay.textContent = `${(lastDrawnAt - receivedAt).toFixed(1)} ms`;
+      if (frameSize.textContent !== dimensions)
+        frameSize.textContent = dimensions;
+      if (sceneOnline) drawnFrames++;
     });
   }
 
@@ -146,7 +184,7 @@ async function start() {
   async function decodeFrames() {
     decoding = true;
     while (pendingFrame) {
-      const { data, active, healthy } = pendingFrame;
+      const { data, receivedAt, active, healthy } = pendingFrame;
       pendingFrame = undefined;
       if (!active()) continue;
       let frame;
@@ -161,10 +199,10 @@ async function start() {
       try {
         if (!active() || !renderer.uploadFrame(frame)) continue;
         healthy();
-        frameCount.textContent = String(++uploadedFrames);
-        const dimensions = `${frame.width} × ${frame.height}`;
-        if (frameSize.textContent !== dimensions)
-          frameSize.textContent = dimensions;
+        uploadedFrame = {
+          receivedAt,
+          dimensions: `${frame.width} × ${frame.height}`,
+        };
         if (!sceneOnline) {
           sceneOnline = true;
           showSceneStatus(true);
@@ -185,6 +223,9 @@ async function start() {
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
+    clearInterval(statsTimer);
+    frameFps.textContent = "0.0";
+    frameBitrate.textContent = "0.0 Kbps";
     showSceneStatus(false, "WebGPU device lost. Reload the page to reconnect.");
   });
 
@@ -207,14 +248,22 @@ async function start() {
     (data, active, healthy) => {
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
+      receivedBytes += data.byteLength;
       // Keep one pending image when decoding falls behind; WebP frames are independent.
-      pendingFrame = { data, active, healthy };
+      pendingFrame = { data, receivedAt: performance.now(), active, healthy };
       if (!decoding) void decodeFrames();
     },
     ({ code, reason }) => {
       sceneOnline = false;
+      drawnFrames = 0;
+      receivedBytes = 0;
+      frameFps.textContent = "0.0";
+      frameBitrate.textContent = "0.0 Kbps";
       const retry = `Retrying relay (WebSocket ${code}).`;
-      const lastFrame = uploadedFrames ? " Showing last frame." : "";
+      const lastFrame =
+        lastDrawnAt !== undefined || uploadedFrame
+          ? " Showing last frame."
+          : "";
       showSceneStatus(
         false,
         `${retry}${lastFrame}${reason ? ` ${reason}` : ""}`,
@@ -226,4 +275,5 @@ async function start() {
   );
 }
 
+updateLocalClock();
 start().catch((error) => showSceneStatus(false, error.message));

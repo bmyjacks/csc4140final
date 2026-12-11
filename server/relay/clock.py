@@ -18,7 +18,7 @@ def clock_frame(now: datetime) -> bytes:
     image = Image.new("RGB", (960, 960), "#0c1017")
     draw = ImageDraw.Draw(image)
     draw.text(
-        (480, 418), "RELAY TIME (UTC)", fill="#a9b7cb", font=LABEL_FONT, anchor="mm"
+        (480, 418), "SERVER TIME (UTC)", fill="#a9b7cb", font=LABEL_FONT, anchor="mm"
     )
     draw.text((480, 494), stamp, fill="#edf0f5", font=CLOCK_FONT, anchor="mm")
     with BytesIO() as output:

@@ -22,6 +22,7 @@ body {
 
 #frame-debug {
   position: fixed;
+  z-index: 1;
   right: 12px;
   bottom: 12px;
   width: min(21rem, calc(100% - 24px));
@@ -41,7 +42,7 @@ body {
   outline-offset: 2px;
 }
 
-#scene-status {
+#frame-status {
   float: right;
   color: #ffcc85;
   font:
@@ -50,7 +51,7 @@ body {
   letter-spacing: 0.05em;
 }
 
-#scene-status[data-live="true"] {
+#frame-status[data-live="true"] {
   color: #a7e2ba;
 }
 

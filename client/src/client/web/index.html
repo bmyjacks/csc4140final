@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LingBot World Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/viewer.js"></script>
+    <link rel="stylesheet" href="/style.css?v=frame-debug" />
+    <script type="module" src="/viewer.js?v=bitrate-kbps"></script>
   </head>
   <body>
     <main>
@@ -14,15 +14,23 @@
       <details id="frame-debug" open>
         <summary>
           Frame debug
-          <span id="scene-status" role="status">NO FRAMES</span>
+          <span id="frame-status" role="status">NO FRAMES</span>
         </summary>
         <dl>
+          <dt>Local UTC</dt>
+          <dd id="local-clock">—</dd>
           <dt>Relay</dt>
           <dd id="frame-endpoint">—</dd>
-          <dt>Uploaded</dt>
-          <dd id="frame-count">0</dd>
+          <dt>Render FPS</dt>
+          <dd id="frame-fps">0.0</dd>
+          <dt>Incoming bitrate</dt>
+          <dd id="frame-bitrate">0.0 Kbps</dd>
           <dt>Frame size</dt>
           <dd id="frame-size">—</dd>
+          <dt>Receive to draw</dt>
+          <dd id="frame-delay">—</dd>
+          <dt>Last frame age</dt>
+          <dd id="frame-age">—</dd>
         </dl>
         <p id="frame-detail">Starting viewer…</p>
       </details>

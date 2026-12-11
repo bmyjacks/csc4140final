@@ -10,13 +10,23 @@ Open <http://127.0.0.1:8080> in a WebGPU-capable browser. The viewer shows
 **NO FRAMES** until the [central relay](../README.md#test-the-frame-relay-locally)
 delivers a frame. The viewer retries automatically and defaults to
 `ws://127.0.0.1:8765/frames` on local HTTP, or `/frames` on the page's origin
-when hosted. The collapsible **Frame debug** panel shows the relay endpoint,
-the number of frames uploaded since the page loaded, and the latest frame
-size. Use `?frames=ws://127.0.0.1:8766/frames` to select another endpoint,
+when hosted. Use `?frames=ws://127.0.0.1:8766/frames` to select another endpoint,
 such as an SSH-forwarded relay. If you change the viewer's HTTP port, pass
 its origin to the relay with `--origin`, for example
 `--origin http://127.0.0.1:8081`. Player State still needs its own feed at
 `/player-state` on the viewer's origin.
+
+The **Frame debug** panel shows the relay endpoint and latest frame dimensions,
+plus:
+
+- **Local UTC:** The browser's clock, displayed to milliseconds. Compare it
+  with the relay's time-mode frames using synchronized clocks.
+- **Render FPS:** Newly drawn relay frames per second.
+- **Incoming bitrate:** Binary frame payload throughput, excluding transport overhead.
+- **Receive to draw:** Time from receiving the last drawn frame in the browser
+  to submitting its draw to WebGPU. It excludes network transit.
+- **Last frame age:** Time since the last new frame was drawn. It keeps
+  increasing while playback is stalled or disconnected.
 
 ## Browser-facing protocol
 
