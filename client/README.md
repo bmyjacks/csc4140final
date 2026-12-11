@@ -40,7 +40,7 @@ for HTTPS.
 
 | Route           | Message                                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | One complete WebP or AVIF image per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence.          |
+| `/frames`       | Clock mode sends an announcement followed by ordered AV1 chunks. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
 | `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
 
 For the keyboard round-trip test, the viewer adds `clock-input=1` to the
@@ -48,7 +48,7 @@ frame WebSocket query. Only time mode replies with the text message
 `clock-input-v1`. After that reply, the viewer sends a text message such as
 `{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.
 Time mode draws the last five presses for that connection into the streamed
-frames. Other frame messages remain binary.
+frames.
 The separate **Input debug** panel shows the last five presses detected by
 the browser, even with no relay, and whether the relay accepts key input.
 Compare it with the list drawn into the clock frames. The browser history
@@ -65,4 +65,11 @@ preserves the last frame, shows **NO FRAMES**, and reconnects. It allows up to
 State feed retries after five seconds of silence. Before the first valid
 snapshot, the HUD shows placeholders.
 
-The central relay unpacks LingBot batches into individual WebP messages. If the server switches to NVENC video (for example, H.264), that needs a video transport and matching decoder rather than the WebP message format. The browser can check the exact codec configuration with WebCodecs, then pass decoded frames to WebGPU for display.
+In clock mode, the relay sends `clock-av1-v1` as a text
+message before any video chunks. The stream is 8-bit AV1 Main profile
+(`av01.0.04M.08`) at 832×480. Each binary message starts with a one-byte
+keyframe flag (1 for key, 0 for delta) and an unsigned 64-bit little-endian
+presentation timestamp in microseconds, followed by one AV1 temporal unit.
+The viewer decodes chunks in order with WebCodecs and draws them with WebGPU.
+On decode errors or excessive decode backlog, it reconnects and starts from
+the new connection's first keyframe.

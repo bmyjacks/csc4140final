@@ -1,4 +1,4 @@
-"""Check that the relay delivers individual binary WebP or AVIF messages."""
+"""Check that the relay delivers AV1 video chunks or WebP frames."""
 
 import argparse
 import sys
@@ -8,6 +8,8 @@ from time import perf_counter
 from PIL import Image
 from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
+
+from .av1 import CHUNK_HEADER, CONFIG
 
 
 def main():
@@ -21,16 +23,27 @@ def main():
     started = perf_counter()
     try:
         with connect(args.url, proxy=None, max_size=8 * 1024 * 1024) as relay:
+            frame = relay.recv(timeout=310)
+            av1 = frame == CONFIG
+            if av1:
+                frame = relay.recv(timeout=5)
             for number in range(1, args.frames + 1):
-                frame = relay.recv(timeout=310)
                 elapsed = perf_counter() - started
                 if not isinstance(frame, bytes):
                     sys.exit(f"Message {number} is not binary")
-                with Image.open(BytesIO(frame), formats=("WEBP", "AVIF")) as image:
-                    print(
-                        f"Frame {number}: {image.format}, {len(frame):,} bytes "
-                        f"at {elapsed:.2f}s"
-                    )
+                if av1:
+                    if len(frame) <= CHUNK_HEADER.size:
+                        sys.exit(f"Frame {number} is missing AV1 payload")
+                    key, timestamp = CHUNK_HEADER.unpack_from(frame)
+                    if key > 1 or (number == 1 and not key):
+                        sys.exit(f"Frame {number} has an invalid AV1 keyframe flag")
+                    kind = f"AV1 {'key' if key else 'delta'} ({timestamp / 1_000_000:.3f}s PTS)"
+                else:
+                    with Image.open(BytesIO(frame), formats=("WEBP",)) as image:
+                        kind = image.format
+                print(f"Frame {number}: {kind}, {len(frame):,} bytes at {elapsed:.2f}s")
+                if number < args.frames:
+                    frame = relay.recv(timeout=5 if av1 else 310)
     except (OSError, WebSocketException) as exc:
         sys.exit(f"Relay probe failed: {str(exc) or type(exc).__name__}")
 

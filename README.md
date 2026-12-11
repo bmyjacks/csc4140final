@@ -83,7 +83,9 @@ use the environments set up by their existing launch instructions.
 
 Start the [browser viewer](client/README.md) and open
 <http://127.0.0.1:8080>. It shows **NO FRAMES** while the relay is down.
-In a second terminal, start clock mode (the default):
+Use a browser with AV1 WebCodecs support, such as recent Chrome. With
+`ffmpeg` and its `libaom-av1` encoder on `PATH`, start clock mode in a second
+terminal:
 
 ```sh
 uv run python -m server.relay --mode time
@@ -91,9 +93,10 @@ uv run python -m server.relay --mode time
 
 The viewer connects automatically and displays the relay's current UTC time
 to milliseconds over a panning rainbow contour background. Clock mode sends
-832×480 AVIF frames. Compare the displayed time with a local UTC clock for a
-visual latency check. Clock skew between machines affects that comparison.
-Clock mode needs no model or GPU.
+832×480 AV1 video at a target of 16 FPS and 600 Kbps, with no encoder
+lookahead and a keyframe every second. Compare the displayed time with a
+local UTC clock for a visual latency check. Clock skew between machines
+affects that comparison. The clock relay needs no model or GPU.
 
 With the viewer focused, tap **W**, **A**, **S**, or **D**. The relay draws the
 five most recent presses, oldest first, into subsequent clock frames. This
@@ -116,8 +119,7 @@ The dummy source exercises both LingBot batch formats. Use the viewer or
 mode serves one frame client at a time, so close the viewer before using the
 probe. If port `30000` is occupied, pass `--port 30010` to the dummy source
 and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
-LingBot mode sends WebP by default. With `--format avif`, the relay converts
-each upstream WebP frame before sending it to the browser.
+LingBot mode passes upstream WebP images through to the browser.
 
 ## Run the same relay on EC2
 

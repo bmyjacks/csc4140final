@@ -179,7 +179,8 @@ export async function createRenderer(canvas, { bicubic = true } = {}) {
   }
 
   function uploadFrame(frame) {
-    const { width, height } = frame;
+    const width = frame.displayWidth ?? frame.width;
+    const height = frame.displayHeight ?? frame.height;
     if (width > maxSize || height > maxSize) return false;
     if (width !== sceneTexture.width || height !== sceneTexture.height) {
       sceneTexture.destroy();
@@ -191,7 +192,7 @@ export async function createRenderer(canvas, { bicubic = true } = {}) {
       { texture: sceneTexture },
       [width, height],
     );
-    return true;
+    return { width, height };
   }
 
   function setHud(state, status) {

@@ -3,12 +3,11 @@
 import argparse
 import asyncio
 import logging
+import subprocess
 from http import HTTPStatus
-from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image, features
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import WebSocketException
@@ -29,16 +28,11 @@ from server.lingbot.protocol import (
     split_webp_batch,
 )
 
-from .clock import encode_avif, stream_clock
+from .clock import stream_clock
 
 LOG = logging.getLogger(__name__)
 MAX_FRAME_SIZE = 8 * 1024 * 1024
 MAX_BATCH_SIZE = FRAMES_PER_REQUEST * MAX_FRAME_SIZE + 64 * 1024
-
-
-def webp_to_avif(frame: bytes) -> bytes:
-    with Image.open(BytesIO(frame), formats=("WEBP",)) as image:
-        return encode_avif(image, quality=85, speed=10, subsampling="4:4:4")
 
 
 async def receive(upstream):
@@ -48,7 +42,7 @@ async def receive(upstream):
         raise TimeoutError("LingBot sent no message for 300 seconds") from exc
 
 
-async def relay_frames(client, ws_url, request, chunks, *, avif=False):
+async def relay_frames(client, ws_url, request, chunks):
     loop = asyncio.get_running_loop()
     async with connect(
         ws_url,
@@ -102,16 +96,12 @@ async def relay_frames(client, ws_url, request, chunks, *, avif=False):
                         await upstream.send(camera_event(chunk))
                 for frame in frames:
                     started = loop.time()
-                    if avif:
-                        frame = await asyncio.to_thread(webp_to_avif, frame)
-                        if len(frame) > MAX_FRAME_SIZE:
-                            raise ValueError("Encoded AVIF frame exceeds 8 MiB")
                     await client.send(frame)
                     await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
             LOG.info("Sent chunk %d/%d (%d frames)", chunk, chunks, frame_count)
 
 
-def lingbot_handler(ws_url, request, chunks, *, avif=False):
+def lingbot_handler(ws_url, request, chunks):
     active = asyncio.Lock()
 
     async def handle(client):
@@ -119,9 +109,7 @@ def lingbot_handler(ws_url, request, chunks, *, avif=False):
             await client.close(code=1013, reason="Relay already has a frame client")
             return
         async with active:
-            relay = asyncio.create_task(
-                relay_frames(client, ws_url, request, chunks, avif=avif)
-            )
+            relay = asyncio.create_task(relay_frames(client, ws_url, request, chunks))
             disconnected = asyncio.create_task(client.wait_closed())
             try:
                 done, _ = await asyncio.wait(
@@ -173,8 +161,8 @@ def main():
     parser.add_argument("--mode", choices=("time", "lingbot"), default="time")
     parser.add_argument(
         "--format",
-        choices=("webp", "avif"),
-        help="Browser-facing frame format (time: AVIF only; LingBot: WebP by default)",
+        choices=("av1", "webp"),
+        help="Explicitly specify the mode's format (time: AV1; LingBot: WebP)",
     )
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
@@ -189,12 +177,9 @@ def main():
     parser.add_argument("--size", default=SIZE)
     parser.add_argument("--chunks", type=int, default=1)
     args = parser.parse_args()
-    if args.mode == "time" and args.format == "webp":
-        parser.error("time mode only supports AVIF frames")
-    frame_format = args.format or ("avif" if args.mode == "time" else "webp")
-    avif = frame_format == "avif"
-    if avif and "avif" not in features.get_supported():
-        parser.error("AVIF output requires a Pillow build with AVIF support")
+    frame_format = "av1" if args.mode == "time" else "webp"
+    if args.format not in (None, frame_format):
+        parser.error(f"{args.mode} mode only supports --format {frame_format}")
     if args.mode == "lingbot":
         if args.chunks < 1:
             parser.error("--chunks must be at least 1")
@@ -203,9 +188,19 @@ def main():
         except OSError as exc:
             parser.error(f"Could not read seed image: {exc}")
         request = init_message(seed, args.prompt, args.size, args.chunks)
-        handler = lingbot_handler(args.ws_url, request, args.chunks, avif=avif)
+        handler = lingbot_handler(args.ws_url, request, args.chunks)
         source = f"LingBot at {args.ws_url}"
     else:
+        try:
+            encoders = subprocess.check_output(
+                ["ffmpeg", "-hide_banner", "-encoders"], text=True, timeout=5
+            )
+        except (OSError, subprocess.SubprocessError):
+            parser.error(
+                "AV1 output requires ffmpeg with the libaom-av1 encoder on PATH"
+            )
+        if "libaom-av1" not in encoders.split():
+            parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
         handler = stream_clock
         source = "UTC clock"
 

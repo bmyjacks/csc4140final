@@ -2,18 +2,21 @@
 
 import asyncio
 import json
+import logging
 from collections import deque
 from colorsys import hsv_to_rgb
 from datetime import UTC, datetime
-from io import BytesIO
 from math import cos, sin, tau
 from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
 from websockets.exceptions import ConnectionClosed
 
-from server.lingbot.protocol import FPS, SIZE
+from server.lingbot.protocol import SIZE
 
+from .av1 import stream_av1
+
+LOG = logging.getLogger(__name__)
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
 LABEL_FONT = ImageFont.load_default(size=16)
 CLOCK_FONT = ImageFont.load_default(size=29)
@@ -48,23 +51,7 @@ def make_clock_background() -> Image.Image:
 CLOCK_BACKGROUND = make_clock_background()
 
 
-def encode_avif(
-    image: Image.Image, *, quality: int, speed: int, subsampling: str
-) -> bytes:
-    with BytesIO() as output:
-        image.save(
-            output,
-            format="AVIF",
-            quality=quality,
-            speed=speed,
-            subsampling=subsampling,
-            max_threads=2,
-            exif=image.info.get("exif"),
-        )
-        return output.getvalue()
-
-
-def clock_frame(now: datetime, keys: tuple[str, ...] = ()) -> bytes:
+def clock_image(now: datetime, keys: tuple[str, ...]) -> Image.Image:
     stamp = now.time().isoformat(timespec="milliseconds")
     phase = tau * (now.timestamp() % PAN_PERIOD_SECONDS) / PAN_PERIOD_SECONDS
     left = round(PAN_DISTANCE * (1 - cos(phase)) / 2)
@@ -92,7 +79,7 @@ def clock_frame(now: datetime, keys: tuple[str, ...] = ()) -> bytes:
             stroke_width=1,
             stroke_fill="#0c1017",
         )
-    return encode_avif(image, quality=80, speed=6, subsampling="4:2:0")
+    return image
 
 
 async def receive_keys(client, keys):
@@ -114,7 +101,6 @@ async def receive_keys(client, keys):
 
 
 async def stream_clock(client):
-    loop = asyncio.get_running_loop()
     keys = deque(maxlen=HISTORY_LENGTH)
     params = parse_qs(urlsplit(client.request.path).query)
     async with asyncio.TaskGroup() as tasks:
@@ -122,14 +108,14 @@ async def stream_clock(client):
         try:
             if params.get("clock-input") == ["1"]:
                 await client.send("clock-input-v1")
-            while True:
-                started = loop.time()
-                frame = await asyncio.to_thread(
-                    clock_frame, datetime.now(UTC), tuple(keys)
-                )
-                await client.send(frame)
-                await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
+            await stream_av1(
+                client,
+                lambda: clock_image(datetime.now(UTC), tuple(keys)).tobytes(),
+            )
         except ConnectionClosed:
             pass
+        except (OSError, EOFError, ValueError) as exc:
+            LOG.error("Clock stream failed: %s", str(exc) or type(exc).__name__)
+            await client.close(code=1011, reason="Clock stream failed")
         finally:
             reader.cancel()

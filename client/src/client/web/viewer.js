@@ -1,4 +1,13 @@
-import { createRenderer } from "./renderer.js?v=bicubic";
+import { createRenderer } from "./renderer.js?v=av1";
+
+const clockVideoConfig = {
+  codec: "av01.0.04M.08",
+  codedWidth: 832,
+  codedHeight: 480,
+  optimizeForLatency: true,
+};
+const videoHeaderSize = 9;
+const maxPendingVideoFrames = 8;
 
 const canvas = document.querySelector("#scene");
 const sceneStatus = document.querySelector("#frame-status");
@@ -79,32 +88,42 @@ function connectFeed(url, receive, offline, signal, timeout = 5000) {
     const current = new WebSocket(url);
     socket = current;
     current.binaryType = "arraybuffer";
+    let idleTimeout = timeout;
+    let failure;
     const active = () =>
       current.readyState === WebSocket.OPEN && !signal.aborted;
     const startWatchdog = () => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(() => current.close(), timeout);
+      watchdog = setTimeout(() => current.close(), idleTimeout);
     };
 
     startWatchdog();
     current.addEventListener("message", ({ data }) => {
+      if (!active()) return;
       receive(
         data,
         active,
-        () => {
+        (nextTimeout = idleTimeout) => {
           if (!active()) return;
+          idleTimeout = nextTimeout;
           delay = 500;
           startWatchdog();
         },
         (message) => {
           if (active()) current.send(message);
         },
+        (message, retry = true) => {
+          if (!active()) return;
+          failure = { message, retry };
+          current.close();
+        },
       );
     });
     current.addEventListener("close", (event) => {
       clearTimeout(watchdog);
       if (signal.aborted) return;
-      offline(event);
+      offline(event, failure?.message);
+      if (failure?.retry === false) return;
       reconnect = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 5000);
     });
@@ -139,6 +158,15 @@ function readPlayerState(data) {
   return { hp, maxHp, stamina, maxStamina, playerLevel };
 }
 
+function isWebp(data) {
+  if (data.byteLength < 12) return false;
+  const header = new DataView(data);
+  // WebP starts with "RIFF", a four-byte size, then "WEBP".
+  return (
+    header.getUint32(0) === 0x52494646 && header.getUint32(8) === 0x57454250
+  );
+}
+
 async function start() {
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
@@ -160,6 +188,9 @@ async function start() {
   let sceneOnline = false;
   let pendingFrame;
   let decoding = false;
+  let videoDecoder;
+  let awaitingKeyframe;
+  const videoReceiveTimes = new Map();
 
   const statsTimer = setInterval(() => {
     const now = performance.now();
@@ -211,6 +242,22 @@ async function start() {
     scheduleDraw();
   }
 
+  function presentFrame(frame, receivedAt, active, healthy) {
+    if (!active()) return;
+    const size = renderer.uploadFrame(frame);
+    if (!size) return;
+    healthy();
+    uploadedFrame = {
+      receivedAt,
+      dimensions: `${size.width} × ${size.height}`,
+    };
+    if (!sceneOnline) {
+      sceneOnline = true;
+      showSceneStatus(true);
+    }
+    scheduleDraw();
+  }
+
   async function decodeFrames() {
     decoding = true;
     while (pendingFrame) {
@@ -225,17 +272,7 @@ async function start() {
         continue;
       }
       try {
-        if (!active() || !renderer.uploadFrame(frame)) continue;
-        healthy();
-        uploadedFrame = {
-          receivedAt,
-          dimensions: `${frame.width} × ${frame.height}`,
-        };
-        if (!sceneOnline) {
-          sceneOnline = true;
-          showSceneStatus(true);
-        }
-        scheduleDraw();
+        presentFrame(frame, receivedAt, active, healthy);
       } finally {
         frame.close();
       }
@@ -243,11 +280,80 @@ async function start() {
     decoding = false;
   }
 
+  function closeVideoDecoder() {
+    if (videoDecoder && videoDecoder.state !== "closed") videoDecoder.close();
+    videoDecoder = undefined;
+    videoReceiveTimes.clear();
+  }
+
+  function startVideoDecoder(active, healthy, fail) {
+    if (!videoSupported) {
+      fail("The clock requires a browser with AV1 WebCodecs support.", false);
+      return;
+    }
+    if (videoDecoder) {
+      fail("The relay sent a second AV1 stream header.");
+      return;
+    }
+    awaitingKeyframe = true;
+    const frameHealthy = () => healthy(5000);
+    videoDecoder = new VideoDecoder({
+      output(frame) {
+        try {
+          if (!active()) return;
+          const receivedAt = videoReceiveTimes.get(frame.timestamp);
+          videoReceiveTimes.delete(frame.timestamp);
+          if (receivedAt !== undefined)
+            presentFrame(frame, receivedAt, active, frameHealthy);
+        } finally {
+          frame.close();
+        }
+      },
+      error: () => fail("AV1 decoding failed."),
+    });
+    videoDecoder.configure(clockVideoConfig);
+  }
+
+  function decodeVideoChunk(data, receivedAt, fail) {
+    if (data.byteLength <= videoHeaderSize) {
+      fail("The relay sent an incomplete AV1 chunk.");
+      return;
+    }
+    const header = new DataView(data);
+    const key = header.getUint8(0);
+    const timestamp = Number(header.getBigUint64(1, true));
+    if (key > 1 || !Number.isSafeInteger(timestamp)) {
+      fail("The relay sent an invalid AV1 chunk header.");
+      return;
+    }
+    if (awaitingKeyframe && !key) return;
+    if (videoReceiveTimes.size >= maxPendingVideoFrames) {
+      // A new connection starts with a keyframe. Dropping one delta would
+      // invalidate later deltas on this connection.
+      fail("AV1 playback fell behind.");
+      return;
+    }
+    awaitingKeyframe = false;
+    videoReceiveTimes.set(timestamp, receivedAt);
+    try {
+      videoDecoder.decode(
+        new EncodedVideoChunk({
+          type: key ? "key" : "delta",
+          timestamp,
+          data: new Uint8Array(data, videoHeaderSize),
+        }),
+      );
+    } catch {
+      fail("AV1 decoding failed.");
+    }
+  }
+
   const resize = new ResizeObserver(scheduleDraw);
   resize.observe(canvas);
   window.addEventListener("resize", scheduleDraw);
   renderer.lost.then(() => {
     feeds.abort();
+    closeVideoDecoder();
     setClockInput(undefined);
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
@@ -273,21 +379,37 @@ async function start() {
 
   showSceneStatus(false, "Waiting for relay frames…");
   frameStream.searchParams.set("clock-input", "1");
+  const videoSupported =
+    typeof VideoDecoder !== "undefined" &&
+    (await VideoDecoder.isConfigSupported(clockVideoConfig).catch(() => null))
+      ?.supported;
+  if (feeds.signal.aborted) return;
   connectFeed(
     frameStream,
-    (data, active, healthy, send) => {
+    (data, active, healthy, send, fail) => {
       if (data === "clock-input-v1") {
         setClockInput(send);
+        return;
+      }
+      if (data === "clock-av1-v1") {
+        startVideoDecoder(active, healthy, fail);
         return;
       }
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
       receivedBytes += data.byteLength;
-      // Keep one pending image when decoding falls behind; frames are independent.
-      pendingFrame = { data, receivedAt: performance.now(), active, healthy };
+      const receivedAt = performance.now();
+      if (videoDecoder) {
+        decodeVideoChunk(data, receivedAt, fail);
+        return;
+      }
+      if (!isWebp(data)) return;
+      // Keep one pending WebP when decoding falls behind; the images are independent.
+      pendingFrame = { data, receivedAt, active, healthy };
       if (!decoding) void decodeFrames();
     },
-    ({ code, reason }) => {
+    ({ code, reason }, failure) => {
+      closeVideoDecoder();
       setClockInput(undefined);
       sceneOnline = false;
       drawnFrames = 0;
@@ -301,7 +423,7 @@ async function start() {
           : "";
       showSceneStatus(
         false,
-        `${retry}${lastFrame}${reason ? ` ${reason}` : ""}`,
+        `${failure || retry}${lastFrame}${reason ? ` ${reason}` : ""}`,
       );
     },
     feeds.signal,
