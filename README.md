@@ -90,10 +90,10 @@ uv run python -m server.relay --mode time
 ```
 
 The viewer connects automatically and displays the relay's current UTC time
-to milliseconds, drawn into WebP frames at the default LingBot resolution
-of 832×480. Compare it with a local UTC
-clock for a visual latency check. Clock skew between machines affects that
-comparison. Clock mode needs no model or GPU.
+to milliseconds over a panning rainbow contour background. Clock mode sends
+832×480 AVIF frames. Compare the displayed time with a local UTC clock for a
+visual latency check. Clock skew between machines affects that comparison.
+Clock mode needs no model or GPU.
 
 With the viewer focused, tap **W**, **A**, **S**, or **D**. The relay draws the
 five most recent presses, oldest first, into subsequent clock frames. This
@@ -116,6 +116,8 @@ The dummy source exercises both LingBot batch formats. Use the viewer or
 mode serves one frame client at a time, so close the viewer before using the
 probe. If port `30000` is occupied, pass `--port 30010` to the dummy source
 and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
+LingBot mode sends WebP by default. With `--format avif`, the relay converts
+each upstream WebP frame before sending it to the browser.
 
 ## Run the same relay on EC2
 

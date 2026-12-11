@@ -16,6 +16,11 @@ its origin to the relay with `--origin`, for example
 `--origin http://127.0.0.1:8081`. Player State still needs its own feed at
 `/player-state` on the viewer's origin.
 
+The viewer uses WebGPU bicubic filtering when enlarging the scene to fit the
+canvas. Add `?upscale=bilinear` (or `&upscale=bilinear` alongside `frames`) to
+compare it with the original filter. Frame size in **Frame debug** is the
+source resolution.
+
 The **Frame debug** panel shows the relay endpoint and latest frame dimensions,
 plus:
 
@@ -35,14 +40,14 @@ for HTTPS.
 
 | Route           | Message                                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | One complete WebP per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence.                        |
+| `/frames`       | One complete WebP or AVIF image per binary message (up to 8 MiB and within the GPU's texture dimensions). Send frames at playback cadence.          |
 | `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
 
 For the keyboard round-trip test, the viewer adds `clock-input=1` to the
 frame WebSocket query. Only time mode replies with the text message
 `clock-input-v1`. After that reply, the viewer sends a text message such as
 `{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.
-Time mode draws the last five presses for that connection into the WebP
+Time mode draws the last five presses for that connection into the streamed
 frames. Other frame messages remain binary.
 The separate **Input debug** panel shows the last five presses detected by
 the browser, even with no relay, and whether the relay accepts key input.
@@ -60,4 +65,4 @@ preserves the last frame, shows **NO FRAMES**, and reconnects. It allows up to
 State feed retries after five seconds of silence. Before the first valid
 snapshot, the HUD shows placeholders.
 
-The central relay unpacks LingBot batches into individual WebP messages. If the server switches to NVENC video (for example, H.264), that needs a video transport and matching decoder rather than the WebP message format. The browser can check the exact codec configuration with WebCodecs, then pass decoded frames to WebGPU for display. GPU upscaling and frame interpolation are outside this prototype.
+The central relay unpacks LingBot batches into individual WebP messages. If the server switches to NVENC video (for example, H.264), that needs a video transport and matching decoder rather than the WebP message format. The browser can check the exact codec configuration with WebCodecs, then pass decoded frames to WebGPU for display.

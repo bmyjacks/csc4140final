@@ -3,6 +3,8 @@ const HUD_HEIGHT = 128;
 const HUD_SCALE = 2;
 
 const shader = /* wgsl */ `
+override bicubic: bool = true;
+
 struct View {
   screen: vec2f,
   hudScale: f32,
@@ -34,9 +36,52 @@ fn meter(x: f32, fraction: f32, fill: vec3f) -> vec3f {
   return vec3f(0.20, 0.24, 0.30);
 }
 
+fn sampleBicubic(pixel: vec2f, size: vec2f) -> vec4f {
+  let center = floor(pixel - 0.5) + 0.5;
+  let t = pixel - center;
+  let t2 = t * t;
+  let t3 = t2 * t;
+  let w0 = -0.5 * t + t2 - 0.5 * t3;
+  let w1 = 1.0 - 2.5 * t2 + 1.5 * t3;
+  let w2 = 0.5 * t + 2.0 * t2 - 1.5 * t3;
+  let w3 = -0.5 * t2 + 0.5 * t3;
+
+  // The middle Catmull–Rom weights are positive. Combine them with bilinear
+  // sampling on each axis to evaluate the 4×4 neighborhood with nine samples.
+  let middle = w1 + w2;
+  let weights = array(w0, middle, w3);
+  let coords = array(
+    (center - 1.0) / size,
+    (center + w2 / middle) / size,
+    (center + 2.0) / size,
+  );
+  var color = vec4f(0.0);
+  for (var y = 0; y < 3; y++) {
+    for (var x = 0; x < 3; x++) {
+      let uv = vec2f(coords[x].x, coords[y].y);
+      let sample = textureSampleLevel(scene, linearSampler, uv, 0);
+      color += sample * weights[x].x * weights[y].y;
+    }
+  }
+  return clamp(color, vec4f(0.0), vec4f(1.0));
+}
+
+fn sampleScene(uv: vec2f) -> vec4f {
+  if (bicubic) {
+    let size = vec2f(textureDimensions(scene));
+    let pixel = uv * size;
+    // Measure source pixels per canvas pixel, including the aspect-ratio crop.
+    let footprint = fwidth(pixel);
+    if (all(footprint < vec2f(0.999)) && any(size > vec2f(1.0))) {
+      return sampleBicubic(pixel, size);
+    }
+  }
+  return textureSampleLevel(scene, linearSampler, uv, 0);
+}
+
 @fragment fn fragment(in: Vertex) -> @location(0) vec4f {
   let sceneUV = (in.uv - 0.5) * view.crop + 0.5;
-  let sceneColor = textureSample(scene, linearSampler, sceneUV);
+  let sceneColor = sampleScene(sceneUV);
   var color = mix(vec3f(0.047, 0.063, 0.09), sceneColor.rgb, sceneColor.a);
   let p = (in.uv * view.screen - view.hudMargin) / view.hudScale;
   let hudSize = vec2f(${HUD_WIDTH}, ${HUD_HEIGHT});
@@ -61,7 +106,7 @@ fn meter(x: f32, fraction: f32, fill: vec3f) -> vec3f {
 }
 `;
 
-export async function createRenderer(canvas) {
+export async function createRenderer(canvas, { bicubic = true } = {}) {
   if (!navigator.gpu) {
     throw new Error(
       "WebGPU is unavailable. Open the viewer in a WebGPU-capable browser on localhost or HTTPS.",
@@ -81,7 +126,12 @@ export async function createRenderer(canvas) {
   const pipeline = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vertex" },
-    fragment: { module, entryPoint: "fragment", targets: [{ format }] },
+    fragment: {
+      module,
+      entryPoint: "fragment",
+      constants: { bicubic: Number(bicubic) },
+      targets: [{ format }],
+    },
   });
   const sampler = device.createSampler({
     minFilter: "linear",

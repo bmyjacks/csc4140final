@@ -1,4 +1,4 @@
-import { createRenderer } from "./renderer.js";
+import { createRenderer } from "./renderer.js?v=bicubic";
 
 const canvas = document.querySelector("#scene");
 const sceneStatus = document.querySelector("#frame-status");
@@ -146,7 +146,9 @@ async function start() {
     document.createElement("wbr"),
     frameStream.pathname,
   );
-  const renderer = await createRenderer(canvas);
+  const renderer = await createRenderer(canvas, {
+    bicubic: new URLSearchParams(location.search).get("upscale") !== "bilinear",
+  });
   const feeds = new AbortController();
   let animationFrame;
   let state = null;
@@ -217,9 +219,7 @@ async function start() {
       if (!active()) continue;
       let frame;
       try {
-        frame = await createImageBitmap(
-          new Blob([data], { type: "image/webp" }),
-        );
+        frame = await createImageBitmap(new Blob([data]));
       } catch {
         // A corrupt image should not interrupt playback of subsequent frames.
         continue;
@@ -283,7 +283,7 @@ async function start() {
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
       receivedBytes += data.byteLength;
-      // Keep one pending image when decoding falls behind; WebP frames are independent.
+      // Keep one pending image when decoding falls behind; frames are independent.
       pendingFrame = { data, receivedAt: performance.now(), active, healthy };
       if (!decoding) void decodeFrames();
     },

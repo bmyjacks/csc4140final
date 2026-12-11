@@ -1,13 +1,13 @@
-"""Check that the relay delivers individual binary WebP messages."""
+"""Check that the relay delivers individual binary WebP or AVIF messages."""
 
 import argparse
 import sys
+from io import BytesIO
 from time import perf_counter
 
+from PIL import Image
 from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
-
-from server.lingbot.protocol import is_webp
 
 
 def main():
@@ -23,10 +23,14 @@ def main():
         with connect(args.url, proxy=None, max_size=8 * 1024 * 1024) as relay:
             for number in range(1, args.frames + 1):
                 frame = relay.recv(timeout=310)
-                if not isinstance(frame, bytes) or not is_webp(frame):
-                    sys.exit(f"Message {number} is not a binary WebP frame")
                 elapsed = perf_counter() - started
-                print(f"Frame {number}: {len(frame):,} bytes at {elapsed:.2f}s")
+                if not isinstance(frame, bytes):
+                    sys.exit(f"Message {number} is not binary")
+                with Image.open(BytesIO(frame), formats=("WEBP", "AVIF")) as image:
+                    print(
+                        f"Frame {number}: {image.format}, {len(frame):,} bytes "
+                        f"at {elapsed:.2f}s"
+                    )
     except (OSError, WebSocketException) as exc:
         sys.exit(f"Relay probe failed: {str(exc) or type(exc).__name__}")
 
