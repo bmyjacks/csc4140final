@@ -102,6 +102,10 @@ With the viewer focused, tap **W**, **A**, **S**, or **D**. The relay draws the
 five most recent presses, oldest first, into subsequent clock frames. This
 also works through the SSH tunnel and lets you see the input round trip.
 
+Open **Input debug → Relay text** to send a message over the same connection.
+The clock relay echoes the text, adds it to the next generated clock frame,
+and the viewer shows the round-trip time.
+
 ### Test LingBot mode with dummy frames
 
 Stop clock mode first. Run these commands in separate terminals:

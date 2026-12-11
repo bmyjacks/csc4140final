@@ -1,4 +1,5 @@
 import { createRenderer } from "./renderer.js?v=av1";
+import { createRelayText } from "./relay-text.js?v=1";
 
 const clockVideoConfig = {
   codec: "av01.0.04M.08",
@@ -23,6 +24,7 @@ const localKeys = document.querySelector("#local-keys");
 const inputRelayStatus = document.querySelector("#input-relay-status");
 const hudStatus = document.querySelector("#hud-status");
 const accessibleState = document.querySelector("#player-state");
+const relayText = createRelayText(document.querySelector("#relay-text-form"));
 const keyHistory = [];
 let sendClockInput;
 
@@ -32,6 +34,7 @@ function setClockInput(send) {
 }
 
 function recordKey(event) {
+  if (event.target instanceof HTMLTextAreaElement) return;
   if (event.repeat || event.isComposing) return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   const key = event.key.toUpperCase();
@@ -110,7 +113,9 @@ function connectFeed(url, receive, offline, signal, timeout = 5000) {
           startWatchdog();
         },
         (message) => {
-          if (active()) current.send(message);
+          if (!active()) return false;
+          current.send(message);
+          return true;
         },
         (message, retry = true) => {
           if (!active()) return;
@@ -355,6 +360,7 @@ async function start() {
     feeds.abort();
     closeVideoDecoder();
     setClockInput(undefined);
+    relayText.disconnect();
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
@@ -379,6 +385,7 @@ async function start() {
 
   showSceneStatus(false, "Waiting for relay frames…");
   frameStream.searchParams.set("clock-input", "1");
+  frameStream.searchParams.set("clock-text", "1");
   const videoSupported =
     typeof VideoDecoder !== "undefined" &&
     (await VideoDecoder.isConfigSupported(clockVideoConfig).catch(() => null))
@@ -393,6 +400,10 @@ async function start() {
       }
       if (data === "clock-av1-v1") {
         startVideoDecoder(active, healthy, fail);
+        return;
+      }
+      if (typeof data === "string") {
+        relayText.receive(data, send);
         return;
       }
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
@@ -411,6 +422,7 @@ async function start() {
     ({ code, reason }, failure) => {
       closeVideoDecoder();
       setClockInput(undefined);
+      relayText.disconnect();
       sceneOnline = false;
       drawnFrames = 0;
       receivedBytes = 0;

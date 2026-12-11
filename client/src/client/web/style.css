@@ -20,29 +20,44 @@ body {
   display: block;
 }
 
-.debug-panel {
+.debug-panels {
   position: fixed;
   z-index: 1;
-  bottom: 12px;
+  inset: auto 12px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 21rem);
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.debug-panel {
   box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  pointer-events: auto;
   background: #101722;
   border: 1px solid #445165;
 }
 
-#frame-debug {
-  right: 12px;
-  width: min(21rem, calc(100% - 24px));
-}
-
-#input-debug {
-  left: 12px;
-  width: min(17rem, calc(100% - 24px));
-}
-
 @media (max-width: 580px) {
-  #input-debug {
+  .debug-panels {
     top: min(148px, 26dvh);
-    bottom: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  #input-debug {
+    width: min(17rem, 100%);
+    max-height: 100%;
+    align-self: start;
+  }
+
+  #frame-debug {
+    width: min(21rem, 100%);
+    max-height: 45dvh;
+    justify-self: end;
   }
 }
 
@@ -52,9 +67,9 @@ body {
   font-weight: 600;
 }
 
-.debug-panel summary:focus-visible {
+.debug-panel :is(summary, textarea, button, pre):focus-visible {
   outline: 2px solid #9fc8ee;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .debug-summary-value {
@@ -99,6 +114,65 @@ body {
 .debug-panel p {
   margin: 0 12px 10px;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#relay-text > summary {
+  border-top: 1px solid #445165;
+  font-size: 12px;
+}
+
+#relay-text-form {
+  display: grid;
+  gap: 8px;
+  margin: 0 12px 12px;
+  font-size: 12px;
+}
+
+#relay-text-form textarea,
+#relay-text-form button {
+  padding: 8px;
+  border: 1px solid #445165;
+  background: #0c1017;
+  color: #edf0f5;
+  font: inherit;
+}
+
+#relay-text-form textarea {
+  min-width: 0;
+  resize: vertical;
+  font-size: 16px;
+}
+
+.relay-text-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#relay-text-form button {
+  min-height: 44px;
+  padding-inline: 14px;
+  color: #a7e2ba;
+  cursor: pointer;
+}
+
+#relay-text-form button:disabled {
+  color: #a9b7cb;
+  cursor: default;
+}
+
+#relay-text-form p,
+#relay-text-form figure {
+  margin: 0;
+}
+
+#relay-text-form pre {
+  max-height: 4.5em;
+  overflow: auto;
+  margin: 4px 0 0;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

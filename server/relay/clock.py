@@ -4,9 +4,14 @@ import asyncio
 import json
 import logging
 from collections import deque
+from collections.abc import Iterator
 from colorsys import hsv_to_rgb
+from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import islice
 from math import cos, sin, tau
+from unicodedata import category
 from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
@@ -22,8 +27,18 @@ LABEL_FONT = ImageFont.load_default(size=16)
 CLOCK_FONT = ImageFont.load_default(size=29)
 KEYS = ("W", "A", "S", "D")
 HISTORY_LENGTH = 5
+MAX_TEXT_BYTES = 1_000
+TEXT_WIDTH = 204
+TEXT_LINES = 3
+TEXT_LINE_HEIGHT = 18
 PAN_DISTANCE = 160
 PAN_PERIOD_SECONDS = 12
+
+
+@dataclass
+class ClockInput:
+    keys: deque[str] = field(default_factory=lambda: deque(maxlen=HISTORY_LENGTH))
+    text_lines: tuple[str, ...] = ()
 
 
 def make_clock_background() -> Image.Image:
@@ -51,25 +66,73 @@ def make_clock_background() -> Image.Image:
 CLOCK_BACKGROUND = make_clock_background()
 
 
-def clock_image(now: datetime, keys: tuple[str, ...]) -> Image.Image:
+def wrap_text(text: str) -> Iterator[str]:
+    for paragraph in text.strip().splitlines():
+        remaining = "".join(
+            " " if category(char) == "Cc" else char for char in paragraph.expandtabs()
+        )
+        while LABEL_FONT.getlength(remaining) > TEXT_WIDTH:
+            stop = 1
+            while LABEL_FONT.getlength(remaining[: stop + 1]) <= TEXT_WIDTH:
+                stop += 1
+            space = remaining.rfind(" ", 1, stop + 1)
+            if space != -1:
+                stop = space
+            yield remaining[:stop].rstrip()
+            remaining = remaining[stop:].lstrip()
+        yield remaining
+
+
+def text_preview(text: str) -> tuple[str, ...]:
+    lines = list(islice(wrap_text(text), TEXT_LINES + 1))
+    if len(lines) > TEXT_LINES:
+        lines.pop()
+        last = lines[-1]
+        while LABEL_FONT.getlength(last + "…") > TEXT_WIDTH:
+            last = last[:-1]
+        if last != lines[-1] and " " in last:
+            last = last.rsplit(" ", 1)[0]
+        lines[-1] = last.rstrip() + "…"
+    return tuple(lines)
+
+
+def clock_image(
+    now: datetime, keys: tuple[str, ...], text_lines: tuple[str, ...] = ()
+) -> Image.Image:
     stamp = now.time().isoformat(timespec="milliseconds")
     phase = tau * (now.timestamp() % PAN_PERIOD_SECONDS) / PAN_PERIOD_SECONDS
     left = round(PAN_DISTANCE * (1 - cos(phase)) / 2)
     image = CLOCK_BACKGROUND.crop((left, 0, left + WIDTH, HEIGHT))
     draw = ImageDraw.Draw(image, "RGBA")
     center_x, center_y = WIDTH // 2, HEIGHT // 2
+    panel_bottom = center_y + (99 if text_lines else 93)
     draw.rectangle(
-        (center_x - 122, center_y - 55, center_x + 122, center_y + 93),
+        (center_x - 122, center_y - 55, center_x + 122, panel_bottom),
         fill=(12, 16, 23, 128),
         outline="#445165",
     )
     key_label = "  ".join(keys) if keys else "PRESS W A S D"
-    for offset, text, color, font in (
-        (-31, "SERVER TIME (UTC)", "#a9b7cb", LABEL_FONT),
-        (7, stamp, "#edf0f5", CLOCK_FONT),
-        (48, "LAST 5 KEYS", "#a9b7cb", LABEL_FONT),
-        (72, key_label, "#a7e2ba", LABEL_FONT),
-    ):
+    if text_lines:
+        key_row = f"LAST 5 KEYS: {key_label}" if keys else key_label
+        first_line = 70 - (len(text_lines) - 1) * TEXT_LINE_HEIGHT // 2
+        rows = [
+            (-40, "SERVER TIME (UTC)", "#a9b7cb", LABEL_FONT),
+            (-14, stamp, "#edf0f5", CLOCK_FONT),
+            (12, key_row, "#a7e2ba", LABEL_FONT),
+            (34, "RELAY TEXT", "#a9b7cb", LABEL_FONT),
+        ]
+        rows.extend(
+            (first_line + index * TEXT_LINE_HEIGHT, line, "#edf0f5", LABEL_FONT)
+            for index, line in enumerate(text_lines)
+        )
+    else:
+        rows = [
+            (-31, "SERVER TIME (UTC)", "#a9b7cb", LABEL_FONT),
+            (7, stamp, "#edf0f5", CLOCK_FONT),
+            (48, "LAST 5 KEYS", "#a9b7cb", LABEL_FONT),
+            (72, key_label, "#a7e2ba", LABEL_FONT),
+        ]
+    for offset, text, color, font in rows:
         draw.text(
             (center_x, center_y + offset),
             text,
@@ -82,8 +145,31 @@ def clock_image(now: datetime, keys: tuple[str, ...]) -> Image.Image:
     return image
 
 
-async def receive_keys(client, keys):
+async def echo_text(client, clock_input, message):
+    message_id = message.get("id")
+    if type(message_id) is not int or not 1 <= message_id <= 2**53 - 1:
+        return
+    text = message.get("text")
+    reply = {
+        "type": "text-error",
+        "id": message_id,
+        "message": "Send non-blank text up to 1,000 UTF-8 bytes.",
+    }
+    if isinstance(text, str) and text.strip():
+        with suppress(UnicodeEncodeError):
+            if len(text.encode("utf-8")) <= MAX_TEXT_BYTES:
+                clock_input.text_lines = text_preview(text)
+                reply = {"type": "text-echo", "id": message_id, "text": text}
+    await client.send(json.dumps(reply, ensure_ascii=False))
+
+
+async def receive_clock_input(client, clock_input, params):
+    text_enabled = params.get("clock-text") == ["1"]
     try:
+        if params.get("clock-input") == ["1"]:
+            await client.send("clock-input-v1")
+        if text_enabled:
+            await client.send("clock-text-v1")
         async for raw in client:
             if not isinstance(raw, str):
                 continue
@@ -91,26 +177,30 @@ async def receive_keys(client, keys):
                 message = json.loads(raw)
             except (ValueError, RecursionError):
                 continue
-            if not isinstance(message, dict) or message.get("type") != "key":
+            if not isinstance(message, dict):
                 continue
-            key = message.get("key")
-            if key in KEYS:
-                keys.append(key)
+            kind = message.get("type")
+            if kind == "key":
+                key = message.get("key")
+                if key in KEYS:
+                    clock_input.keys.append(key)
+            elif text_enabled and kind == "text":
+                await echo_text(client, clock_input, message)
     except ConnectionClosed:
         pass
 
 
 async def stream_clock(client):
-    keys = deque(maxlen=HISTORY_LENGTH)
+    clock_input = ClockInput()
     params = parse_qs(urlsplit(client.request.path).query)
     async with asyncio.TaskGroup() as tasks:
-        reader = tasks.create_task(receive_keys(client, keys))
+        reader = tasks.create_task(receive_clock_input(client, clock_input, params))
         try:
-            if params.get("clock-input") == ["1"]:
-                await client.send("clock-input-v1")
             await stream_av1(
                 client,
-                lambda: clock_image(datetime.now(UTC), tuple(keys)).tobytes(),
+                lambda: clock_image(
+                    datetime.now(UTC), tuple(clock_input.keys), clock_input.text_lines
+                ).tobytes(),
             )
         except ConnectionClosed:
             pass

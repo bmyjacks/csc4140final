@@ -54,6 +54,23 @@ the browser, even with no relay, and whether the relay accepts key input.
 Compare it with the list drawn into the clock frames. The browser history
 survives a reconnection; the relay starts a fresh history for each connection.
 
+To test text delivery, open **Input debug → Relay text**, enter a message, and
+select **Send**. Time mode returns the text and the viewer reports the round
+trip. The next generated clock frame shows the latest accepted message for
+that connection. The video shows up to three lines with an ellipsis for
+longer messages; the full echo stays in Input debug. Typing in the message
+box does not send WASD input. A disconnect or missing echo leaves the draft
+in place for a manual retry.
+
+The viewer adds `clock-text=1` to the same `/frames` WebSocket query. Time mode
+announces the channel with `clock-text-v1`. The client can then send
+`{"type":"text","id":1,"text":"Hello"}` as a WebSocket text message. The ID is
+a positive JavaScript-safe integer; the message must contain non-blank text
+up to 1,000 UTF-8 bytes. The relay returns either
+`{"type":"text-echo","id":1,"text":"Hello"}` or a `text-error` object with the
+same ID and a `message` explaining a validation failure. LingBot mode does
+not announce the text channel.
+
 ```json
 { "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }
 ```

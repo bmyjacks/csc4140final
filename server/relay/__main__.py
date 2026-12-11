@@ -141,7 +141,8 @@ async def run(port, handler, source, origins):
         port,
         process_request=route,
         compression=None,
-        max_size=1024,
+        # JSON escapes can use up to six bytes per byte of clock text.
+        max_size=8 * 1024,
         max_queue=1,
         origins=[
             None,

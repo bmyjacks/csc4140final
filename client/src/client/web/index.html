@@ -5,50 +5,69 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LingBot World Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css?v=input-debug" />
-    <script type="module" src="/viewer.js?v=av1-clock"></script>
+    <link rel="stylesheet" href="/style.css?v=relay-text" />
+    <script type="module" src="/viewer.js?v=relay-text"></script>
   </head>
   <body>
     <main>
       <canvas id="scene" aria-label="Game scene"></canvas>
-      <details id="input-debug" class="debug-panel" open>
-        <summary>
-          Input debug
-          <span id="local-keys" class="debug-summary-value" aria-live="polite"
-            >—</span
-          >
-        </summary>
-        <dl>
-          <dt>Relay input</dt>
-          <dd id="input-relay-status">Unavailable</dd>
-        </dl>
-        <p>Last 5 WASD presses. Newest on the right.</p>
-      </details>
-      <details id="frame-debug" class="debug-panel" open>
-        <summary>
-          Frame debug
-          <span id="frame-status" class="debug-summary-value" role="status"
-            >NO FRAMES</span
-          >
-        </summary>
-        <dl>
-          <dt>Local UTC</dt>
-          <dd id="local-clock">—</dd>
-          <dt>Relay</dt>
-          <dd id="frame-endpoint">—</dd>
-          <dt>Render FPS</dt>
-          <dd id="frame-fps">0.0</dd>
-          <dt>Incoming bitrate</dt>
-          <dd id="frame-bitrate">0.0 Kbps</dd>
-          <dt>Frame size</dt>
-          <dd id="frame-size">—</dd>
-          <dt>Receive to draw</dt>
-          <dd id="frame-delay">—</dd>
-          <dt>Last frame age</dt>
-          <dd id="frame-age">—</dd>
-        </dl>
-        <p id="frame-detail">Starting viewer…</p>
-      </details>
+      <div class="debug-panels">
+        <details id="input-debug" class="debug-panel" open>
+          <summary>
+            Input debug
+            <span id="local-keys" class="debug-summary-value" aria-live="polite"
+              >—</span
+            >
+          </summary>
+          <dl>
+            <dt>Relay input</dt>
+            <dd id="input-relay-status">Unavailable</dd>
+          </dl>
+          <p>Last 5 WASD presses. Newest on the right.</p>
+          <details id="relay-text">
+            <summary>Relay text</summary>
+            <form id="relay-text-form">
+              <label for="relay-text-message">Message to relay</label>
+              <textarea id="relay-text-message" rows="2"></textarea>
+              <div class="relay-text-actions">
+                <p id="relay-text-status" role="status">
+                  Requires a clock relay.
+                </p>
+                <button type="submit" disabled>Send</button>
+              </div>
+              <figure hidden>
+                <figcaption>Last relay echo</figcaption>
+                <pre tabindex="0"></pre>
+              </figure>
+            </form>
+          </details>
+        </details>
+        <details id="frame-debug" class="debug-panel" open>
+          <summary>
+            Frame debug
+            <span id="frame-status" class="debug-summary-value" role="status"
+              >NO FRAMES</span
+            >
+          </summary>
+          <dl>
+            <dt>Local UTC</dt>
+            <dd id="local-clock">—</dd>
+            <dt>Relay</dt>
+            <dd id="frame-endpoint">—</dd>
+            <dt>Render FPS</dt>
+            <dd id="frame-fps">0.0</dd>
+            <dt>Incoming bitrate</dt>
+            <dd id="frame-bitrate">0.0 Kbps</dd>
+            <dt>Frame size</dt>
+            <dd id="frame-size">—</dd>
+            <dt>Receive to draw</dt>
+            <dd id="frame-delay">—</dd>
+            <dt>Last frame age</dt>
+            <dd id="frame-age">—</dd>
+          </dl>
+          <p id="frame-detail">Starting viewer…</p>
+        </details>
+      </div>
       <section class="visually-hidden" aria-label="Player HUD">
         <p id="hud-status" role="status">Waiting for HUD</p>
         <p id="player-state">Waiting for Player State</p>
