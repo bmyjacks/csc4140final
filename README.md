@@ -90,7 +90,8 @@ uv run python -m server.relay --mode time
 ```
 
 The viewer connects automatically and displays the relay's current UTC time
-to milliseconds, drawn into the WebP frames. Compare it with a local UTC
+to milliseconds, drawn into WebP frames at the default LingBot resolution
+of 832×480. Compare it with a local UTC
 clock for a visual latency check. Clock skew between machines affects that
 comparison. Clock mode needs no model or GPU.
 
