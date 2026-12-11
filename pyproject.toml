@@ -1,0 +1,12 @@
+[project]
+name = "csc4140final"
+version = "0.1.0"
+description = "LingBot relay and demo tools"
+readme = "README.md"
+authors = [{ name = "Mingyi Bao", email = "bmyjacks@outlook.com" }]
+requires-python = ">=3.11"
+dependencies = [
+    "msgspec",
+    "websocket-client",
+    "websockets>=15,<18",
+]

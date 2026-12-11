@@ -15,7 +15,7 @@ all use GPU 0. Run their smoke tests one at a time.
 | `30000` | LingBot World video generation     | WebSocket `/v1/realtime_video/generate`, started by [`server/lingbot/launch.sh`](server/lingbot/launch.sh).                    |
 | `30001` | Qwen4 vision-language model (VLM)  | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
 | `30002` | Stable Audio 3 Small SFX           | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
-| `8765`  | Local mock relay and WebGPU viewer | Open `http://127.0.0.1:8765`. See the [client README](client/README.md) for launch instructions.                               |
+| `8765`  | LingBot frame relay                | Loopback WebSocket `/frames`; runs locally or on EC2.                                                                         |
 
 ## Prepare the model host
 
@@ -67,13 +67,72 @@ directory to the linker search path for both FlashInfer and SGLang JIT.
 The CUDA version shown by `nvidia-smi` reports driver support, not the
 installed compiler version.
 
-In a second terminal with the same environment active, run the LingBot smoke
-test. It requests one chunk and saves its first WebP frame under
+In a second terminal, run the LingBot smoke test using the repository's uv
+environment. It requests one chunk and saves its first WebP frame under
 `/opt/dlami/nvme/work/smoke_frames/`.
 
 ```bash
-./server/lingbot/test-lingbot.py
+uv run server/lingbot/test-lingbot.py
 ```
+
+Run `uv sync` from the repository root to set up the shared `.venv` for the
+relay, dummy source, probe, and LingBot smoke-test client. The model services
+use the environments set up by their existing launch instructions.
+
+## Test the frame relay locally
+
+Run these commands from the repository root in three terminals. The dummy source
+cycles through two WebP fixtures and exercises both batch formats that the relay
+accepts from LingBot. This test needs no model weights or GPU.
+
+```sh
+uv run python -m server.relay.dummy_source
+```
+
+```sh
+uv run python -m server.relay --seed server/vlm/fixtures/clear-stone-passage.webp
+```
+
+```sh
+uv run python -m server.relay.probe --frames 16
+```
+
+The probe should print 16 binary WebP messages. The dummy source uses port
+`30000` by default; if it is occupied, pass `--port 30010` to the dummy source
+and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
+
+## Run the same relay on EC2
+
+To measure the network path over SSH, run the same dummy source and relay
+commands from a checkout under `/opt/dlami/nvme/work/` on EC2. To include live
+generation instead, start LingBot in place of the dummy source and run the
+relay with its default model seed:
+
+```sh
+uv run python -m server.relay
+```
+
+The relay listens on EC2 loopback and starts generation when a client connects
+to `/frames`. It sends one binary WebP per message at up to 16 fps and closes
+after one chunk by default. Pass `--chunks 4` to test scripted camera motion
+across chunks. Only one frame client can generate at a time.
+
+On your laptop, forward an unused port to the EC2 relay:
+
+```sh
+ssh -N -L 127.0.0.1:8766:127.0.0.1:8765 <user>@<ec2-host>
+```
+
+In another laptop terminal, from the repository root, run the probe:
+
+```sh
+uv run python -m server.relay.probe --url ws://127.0.0.1:8766/frames --frames 16
+```
+
+The probe reports elapsed time from before the WebSocket connection to each
+received frame. Compare the dummy-source runs locally and through the tunnel
+with the same frame count; the readings are client-observed arrival times,
+not one-way network latency. The browser viewer is separate from this test.
 
 ## Test Qwen4 frame analysis
 

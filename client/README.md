@@ -1,21 +1,12 @@
 # LingBot World Viewer
 
-Run the mock relay with uv from the repository root:
+To preview the viewer page locally, run this from the repository root:
 
 ```sh
-cd client
-uv run client
+python3 -m http.server 8080 --bind 127.0.0.1 --directory client/src/client/web
 ```
 
-Open <http://127.0.0.1:8765> in a WebGPU-capable browser. The relay sends an animated test scene and a separate, changing Player State feed. The canvas fills the viewport and center-crops the scene as needed. Use the browser's fullscreen mode to hide its chrome.
-
-Run `uv run client --port 8766` to use a different port. The mock relay listens only on loopback. To test from another laptop, run the relay on the remote machine and forward its port:
-
-```sh
-ssh -N -L 8765:127.0.0.1:8765 user@relay-host
-```
-
-Then open the same localhost URL on the laptop. For a hosted viewer, serve the page and both WebSocket routes on the same HTTPS origin.
+Open <http://127.0.0.1:8080> in a WebGPU-capable browser. This static preview has no frame or Player State feeds. To display live frames, serve the page and proxy `/frames` to the [central relay](../README.md#test-the-frame-relay-locally) on the same origin. `/player-state` needs a separate feed on that origin.
 
 ## Browser-facing protocol
 
@@ -32,4 +23,4 @@ Both streams are server-to-browser WebSockets. The browser uses `ws:` on localho
 
 HP and Stamina are finite numbers between zero and their respective positive maxima. Player Level is a positive integer. If a feed closes or delivers no usable data for five seconds, the viewer preserves the last good data and reconnects that feed independently. Before the first valid snapshot, the HUD shows placeholders.
 
-The relay currently supplies mock data. A live relay can unpack LingBot batches into individual WebP messages and forward Player State from its own source. If the server switches to NVENC video (for example, H.264), that needs a video transport and matching decoder rather than the WebP message format. The browser can check the exact codec configuration with WebCodecs, then pass decoded frames to WebGPU for display. GPU upscaling and frame interpolation are outside this prototype.
+The central relay unpacks LingBot batches into individual WebP messages. If the server switches to NVENC video (for example, H.264), that needs a video transport and matching decoder rather than the WebP message format. The browser can check the exact codec configuration with WebCodecs, then pass decoded frames to WebGPU for display. GPU upscaling and frame interpolation are outside this prototype.

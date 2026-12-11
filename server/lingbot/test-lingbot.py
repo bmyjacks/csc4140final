@@ -6,71 +6,31 @@ import sys
 import time
 from pathlib import Path
 
-import msgspec.msgpack
 import websocket
 
-ACTIONS = [["W"], ["W", "D"], ["W", "A"], ["S"]]
-FRAMES_PER_REQUEST = 16
-
-
-def extract_webp_frames(msg: dict) -> list[bytes]:
-    frames: list[bytes] = []
-    if isinstance(msg.get("frames"), list):
-        frames.extend(
-            bytes(x) for x in msg["frames"] if isinstance(x, (bytes, bytearray))
-        )
-    for key in ("frame", "data"):
-        val = msg.get(key)
-        if isinstance(val, (bytes, bytearray)) and val[:4] == b"RIFF":
-            frames.append(bytes(val))
-    return frames
-
-
-def read_webp_batch(ws: websocket.WebSocket, header: dict) -> list[bytes]:
-    # Large batches carry their payload in the next WebSocket message.
-    payload = (
-        ws.recv() if header["type"] == "frame_batch_header" else header.get("payload")
-    )
-    if header.get("content_type") != "image/webp":
-        raise ValueError(f"Expected image/webp, got {header.get('content_type')!r}")
-    if not isinstance(payload, bytes) or len(payload) != header.get("total_size"):
-        raise ValueError("Missing or incorrectly sized WebP batch payload")
-
-    lengths = header.get("payload_lengths")
-    if (
-        not isinstance(lengths, list)
-        or len(lengths) != header.get("num_frames")
-        or any(type(length) is not int or length <= 0 for length in lengths)
-        or sum(lengths) != len(payload)
-    ):
-        raise ValueError("Invalid WebP frame lengths in batch header")
-
-    frames = []
-    offset = 0
-    for length in lengths:
-        frames.append(payload[offset : offset + length])
-        offset += length
-    return frames
+from protocol import (
+    BATCH_TYPES,
+    FRAMES_PER_REQUEST,
+    PROMPT,
+    SEED,
+    SIZE,
+    WS_URL,
+    camera_event,
+    decode_message,
+    extract_webp_frames,
+    init_message,
+    is_webp,
+    split_webp_batch,
+)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--ws-url", default="ws://127.0.0.1:30000/v1/realtime_video/generate"
-    )
-    parser.add_argument(
-        "--seed",
-        type=Path,
-        default=(
-            Path("/opt/dlami/nvme/models")
-            / "lingbot-world-v2-14b-causal-fast-diffusers/assets/teaser.png"
-        ),
-    )
-    parser.add_argument(
-        "--prompt", default="Ancient stone ruins under clear sky, smooth camera motion."
-    )
+    parser.add_argument("--ws-url", default=WS_URL)
+    parser.add_argument("--seed", type=Path, default=SEED)
+    parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--chunks", type=int, default=1)
-    parser.add_argument("--size", default="832x480")
+    parser.add_argument("--size", default=SIZE)
     parser.add_argument(
         "--out-dir", type=Path, default=Path("/opt/dlami/nvme/work/smoke_frames")
     )
@@ -87,25 +47,10 @@ def main() -> None:
     chunk_frames: list[int] = []
 
     t0 = time.perf_counter()
-    ws.send_binary(
-        msgspec.msgpack.encode(
-            {
-                "type": "init",
-                "prompt": args.prompt,
-                "first_frame": args.seed.read_bytes(),
-                "size": args.size,
-                "fps": 16,
-                "num_frames": FRAMES_PER_REQUEST,
-                "max_chunks": args.chunks,
-                "num_inference_steps": 4,
-                "guidance_scale": 1,
-                "realtime_output_format": "webp",
-                "output_compression": 92,
-            }
-        )
-    )
-
     try:
+        ws.send_binary(
+            init_message(args.seed.read_bytes(), args.prompt, args.size, args.chunks)
+        )
         for i in range(1, args.chunks + 1):
             n_frames = 0
             saved_frame = False
@@ -118,24 +63,23 @@ def main() -> None:
                     )
                 if isinstance(raw, str):
                     continue
-                msg = msgspec.msgpack.decode(raw)
-                if not isinstance(msg, dict):
-                    raise ValueError("Expected a MessagePack message map")
+                msg = decode_message(raw)
                 mtype = msg.get("type")
 
                 if mtype == "error":
                     sys.exit(f"Server error on chunk {i}: {msg}")
 
-                is_batch = mtype in ("frame_batch", "frame_batch_header")
+                is_batch = mtype in BATCH_TYPES
                 is_frame_message = mtype in ("frame", "video_frame")
-                frames = (
-                    read_webp_batch(ws, msg) if is_batch else extract_webp_frames(msg)
-                )
+                if is_batch:
+                    payload = (
+                        ws.recv() if mtype == "frame_batch_header" else msg.get("payload")
+                    )
+                    frames = split_webp_batch(msg, payload)
+                else:
+                    frames = extract_webp_frames(msg)
                 if frames:
-                    if any(
-                        frame[:4] != b"RIFF" or frame[8:12] != b"WEBP"
-                        for frame in frames
-                    ):
+                    if not all(map(is_webp, frames)):
                         raise ValueError("Expected WebP frame data")
                     if not saved_frame:
                         (args.out_dir / f"chunk_{i:02d}.webp").write_bytes(frames[0])
@@ -163,24 +107,7 @@ def main() -> None:
 
             if i < args.chunks:
                 t0 = time.perf_counter()
-                ws.send_binary(
-                    msgspec.msgpack.encode(
-                        {
-                            "type": "event",
-                            "kind": "camera_actions",
-                            "event_id": i,
-                            "payload": {
-                                "mode": "state",
-                                "transitions": [
-                                    {
-                                        "actions": ACTIONS[(i - 1) % len(ACTIONS)],
-                                        "client_ts_ms": 0,
-                                    }
-                                ],
-                            },
-                        }
-                    )
-                )
+                ws.send_binary(camera_event(i))
     except ValueError as exc:
         sys.exit(f"Invalid server response on chunk {i}: {exc}")
     finally:
