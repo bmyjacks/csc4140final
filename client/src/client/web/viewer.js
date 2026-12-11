@@ -2,17 +2,44 @@ import { createRenderer } from "./renderer.js";
 
 const canvas = document.querySelector("#scene");
 const sceneStatus = document.querySelector("#scene-status");
+const frameEndpoint = document.querySelector("#frame-endpoint");
+const frameCount = document.querySelector("#frame-count");
+const frameSize = document.querySelector("#frame-size");
+const frameDetail = document.querySelector("#frame-detail");
 const hudStatus = document.querySelector("#hud-status");
 const accessibleState = document.querySelector("#player-state");
 
-function showSceneStatus(message) {
-  sceneStatus.textContent = message;
-  sceneStatus.hidden = !message;
+function showSceneStatus(live, detail = "") {
+  const status = live ? "LIVE FRAMES" : "NO FRAMES";
+  if (sceneStatus.textContent !== status) sceneStatus.textContent = status;
+  sceneStatus.dataset.live = String(live);
+  frameDetail.textContent = detail;
+  frameDetail.hidden = !detail;
 }
 
-function connectFeed(path, receive, offline, signal) {
+function socketURL(path) {
   const url = new URL(path, location.href);
-  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  if (url.protocol === "http:") url.protocol = "ws:";
+  if (url.protocol === "https:") url.protocol = "wss:";
+  if (!["ws:", "wss:"].includes(url.protocol) || url.hash) {
+    throw new Error("Invalid WebSocket URL");
+  }
+  return url;
+}
+
+function framesURL() {
+  const override = new URLSearchParams(location.search).get("frames");
+  if (override) return socketURL(override);
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(
+    location.hostname,
+  );
+  if (loopback && location.protocol === "http:") {
+    return socketURL("ws://127.0.0.1:8765/frames");
+  }
+  return socketURL("/frames");
+}
+
+function connectFeed(url, receive, offline, signal, timeout = 5000) {
   let socket;
   let watchdog;
   let reconnect;
@@ -26,7 +53,7 @@ function connectFeed(path, receive, offline, signal) {
       current.readyState === WebSocket.OPEN && !signal.aborted;
     const startWatchdog = () => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(() => current.close(), 5000);
+      watchdog = setTimeout(() => current.close(), timeout);
     };
 
     startWatchdog();
@@ -37,10 +64,10 @@ function connectFeed(path, receive, offline, signal) {
         startWatchdog();
       });
     });
-    current.addEventListener("close", () => {
+    current.addEventListener("close", (event) => {
       clearTimeout(watchdog);
       if (signal.aborted) return;
-      offline();
+      offline(event);
       reconnect = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 5000);
     });
@@ -76,11 +103,17 @@ function readPlayerState(data) {
 }
 
 async function start() {
+  const frameStream = framesURL();
+  frameEndpoint.replaceChildren(
+    frameStream.origin,
+    document.createElement("wbr"),
+    frameStream.pathname,
+  );
   const renderer = await createRenderer(canvas);
   const feeds = new AbortController();
   let animationFrame;
   let state = null;
-  let hasFrame = false;
+  let uploadedFrames = 0;
   let sceneOnline = false;
   let pendingFrame;
   let decoding = false;
@@ -128,10 +161,13 @@ async function start() {
       try {
         if (!active() || !renderer.uploadFrame(frame)) continue;
         healthy();
-        hasFrame = true;
+        frameCount.textContent = String(++uploadedFrames);
+        const dimensions = `${frame.width} × ${frame.height}`;
+        if (frameSize.textContent !== dimensions)
+          frameSize.textContent = dimensions;
         if (!sceneOnline) {
           sceneOnline = true;
-          showSceneStatus("");
+          showSceneStatus(true);
         }
         scheduleDraw();
       } finally {
@@ -149,13 +185,12 @@ async function start() {
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
-    showSceneStatus("WebGPU device lost. Reload the page to reconnect.");
+    showSceneStatus(false, "WebGPU device lost. Reload the page to reconnect.");
   });
 
-  showSceneStatus("Waiting for Scene Frames…");
   updateHud(null, "waiting");
   connectFeed(
-    "/player-state",
+    socketURL("/player-state"),
     (data, active, healthy) => {
       const snapshot = readPlayerState(data);
       if (!snapshot || !active()) return;
@@ -166,8 +201,9 @@ async function start() {
     feeds.signal,
   );
 
+  showSceneStatus(false, "Waiting for relay frames…");
   connectFeed(
-    "/frames",
+    frameStream,
     (data, active, healthy) => {
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
@@ -175,16 +211,19 @@ async function start() {
       pendingFrame = { data, active, healthy };
       if (!decoding) void decodeFrames();
     },
-    () => {
+    ({ code, reason }) => {
       sceneOnline = false;
+      const retry = `Retrying relay (WebSocket ${code}).`;
+      const lastFrame = uploadedFrames ? " Showing last frame." : "";
       showSceneStatus(
-        hasFrame
-          ? "Scene offline · showing last frame"
-          : "Scene offline · reconnecting…",
+        false,
+        `${retry}${lastFrame}${reason ? ` ${reason}` : ""}`,
       );
     },
     feeds.signal,
+    // LingBot can take several minutes to deliver its first batch.
+    310000,
   );
 }
 
-start().catch((error) => showSceneStatus(error.message));
+start().catch((error) => showSceneStatus(false, error.message));

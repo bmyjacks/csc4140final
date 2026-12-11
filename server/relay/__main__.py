@@ -1,4 +1,4 @@
-"""Relay LingBot WebP frames to a loopback WebSocket client."""
+"""Stream UTC clock or LingBot WebP frames to WebSocket clients."""
 
 import argparse
 import asyncio
@@ -26,6 +26,8 @@ from server.lingbot.protocol import (
     is_webp,
     split_webp_batch,
 )
+
+from .clock import stream_clock
 
 LOG = logging.getLogger(__name__)
 MAX_FRAME_SIZE = 8 * 1024 * 1024
@@ -75,9 +77,12 @@ async def relay_frames(client, ws_url, request, chunks):
                         bool(frames) and frame_count + len(frames) >= FRAMES_PER_REQUEST
                     )
                 if any(
-                    not is_webp(frame) or len(frame) > MAX_FRAME_SIZE for frame in frames
+                    not is_webp(frame) or len(frame) > MAX_FRAME_SIZE
+                    for frame in frames
                 ):
-                    raise ValueError("LingBot returned an invalid or oversized WebP frame")
+                    raise ValueError(
+                        "LingBot returned an invalid or oversized WebP frame"
+                    )
                 frame_count += len(frames)
                 if chunk_complete:
                     if not frame_count:
@@ -93,13 +98,8 @@ async def relay_frames(client, ws_url, request, chunks):
             LOG.info("Sent chunk %d/%d (%d frames)", chunk, chunks, frame_count)
 
 
-async def run(port, ws_url, request, chunks):
+def lingbot_handler(ws_url, request, chunks):
     active = asyncio.Lock()
-
-    def route(connection, request):
-        if urlsplit(request.path).path != "/frames":
-            return connection.respond(HTTPStatus.NOT_FOUND, "Use WebSocket /frames\n")
-        return None
 
     async def handle(client):
         if active.locked():
@@ -123,42 +123,71 @@ async def run(port, ws_url, request, chunks):
                 disconnected.cancel()
                 await asyncio.gather(relay, disconnected, return_exceptions=True)
 
+    return handle
+
+
+async def run(port, handler, source, origins):
+    def route(connection, request):
+        if urlsplit(request.path).path != "/frames":
+            return connection.respond(HTTPStatus.NOT_FOUND, "Use WebSocket /frames\n")
+        return None
+
     async with serve(
-        handle,
+        handler,
         "127.0.0.1",
         port,
         process_request=route,
         compression=None,
         max_size=1024,
         max_queue=1,
-        origins=[None, f"http://127.0.0.1:{port}", f"http://localhost:{port}"],
+        origins=[
+            None,
+            "http://127.0.0.1:8080",
+            "http://localhost:8080",
+            f"http://127.0.0.1:{port}",
+            f"http://localhost:{port}",
+            *origins,
+        ],
     ):
-        LOG.info("Listening on ws://127.0.0.1:%d/frames (upstream: %s)", port, ws_url)
+        LOG.info("Listening on ws://127.0.0.1:%d/frames (%s)", port, source)
         await asyncio.Future()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("time", "lingbot"), default="time")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--origin",
+        action="append",
+        default=[],
+        help="Allow an additional viewer origin",
+    )
     parser.add_argument("--ws-url", default=WS_URL)
     parser.add_argument("--seed", type=Path, default=SEED)
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--size", default=SIZE)
     parser.add_argument("--chunks", type=int, default=1)
     args = parser.parse_args()
-    if args.chunks < 1:
-        parser.error("--chunks must be at least 1")
-    try:
-        seed = args.seed.read_bytes()
-    except OSError as exc:
-        parser.error(f"Could not read seed image: {exc}")
+    if args.mode == "lingbot":
+        if args.chunks < 1:
+            parser.error("--chunks must be at least 1")
+        try:
+            seed = args.seed.read_bytes()
+        except OSError as exc:
+            parser.error(f"Could not read seed image: {exc}")
+        request = init_message(seed, args.prompt, args.size, args.chunks)
+        handler = lingbot_handler(args.ws_url, request, args.chunks)
+        source = f"LingBot at {args.ws_url}"
+    else:
+        handler = stream_clock
+        source = "UTC clock"
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
-    request = init_message(seed, args.prompt, args.size, args.chunks)
     try:
-        asyncio.run(run(args.port, args.ws_url, request, args.chunks))
+        asyncio.run(run(args.port, handler, source, args.origin))
     except KeyboardInterrupt:
         pass
 

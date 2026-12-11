@@ -39,7 +39,9 @@ async def send_batch(connection, frames, *, split):
 async def run(port, frames):
     def route(connection, request):
         if request.path != ROUTE:
-            return connection.respond(HTTPStatus.NOT_FOUND, "Unknown generation route\n")
+            return connection.respond(
+                HTTPStatus.NOT_FOUND, "Unknown generation route\n"
+            )
         return None
 
     async def generate(connection):
@@ -65,7 +67,9 @@ async def run(port, frames):
                         event.get("kind") != "camera_actions"
                         or event.get("event_id") != chunk
                     ):
-                        raise ValueError(f"Expected camera action for chunk {chunk + 1}")
+                        raise ValueError(
+                            f"Expected camera action for chunk {chunk + 1}"
+                        )
             await connection.wait_closed()
         except ConnectionClosed:
             pass
@@ -82,7 +86,9 @@ async def run(port, frames):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=30000)
-    parser.add_argument("frames", nargs="*", type=Path, help="WebP files to cycle through")
+    parser.add_argument(
+        "frames", nargs="*", type=Path, help="WebP files to cycle through"
+    )
     args = parser.parse_args()
     try:
         images = [path.read_bytes() for path in args.frames or DEFAULT_FRAMES]

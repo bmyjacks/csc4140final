@@ -10,12 +10,12 @@ all use GPU 0. Run their smoke tests one at a time.
 
 ## Service ports
 
-| Port    | Service                            | Endpoint or usage                                                                                                              |
-| ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `30000` | LingBot World video generation     | WebSocket `/v1/realtime_video/generate`, started by [`server/lingbot/launch.sh`](server/lingbot/launch.sh).                    |
-| `30001` | Qwen4 vision-language model (VLM)  | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
-| `30002` | Stable Audio 3 Small SFX           | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
-| `8765`  | LingBot frame relay                | Loopback WebSocket `/frames`; runs locally or on EC2.                                                                         |
+| Port    | Service                           | Endpoint or usage                                                                                                              |
+| ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `30000` | LingBot World video generation    | WebSocket `/v1/realtime_video/generate`, started by [`server/lingbot/launch.sh`](server/lingbot/launch.sh).                    |
+| `30001` | Qwen4 vision-language model (VLM) | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
+| `30002` | Stable Audio 3 Small SFX          | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
+| `8765`  | LingBot frame relay               | Loopback WebSocket `/frames`; runs locally or on EC2.                                                                          |
 
 ## Prepare the model host
 
@@ -81,41 +81,50 @@ use the environments set up by their existing launch instructions.
 
 ## Test the frame relay locally
 
-Run these commands from the repository root in three terminals. The dummy source
-cycles through two WebP fixtures and exercises both batch formats that the relay
-accepts from LingBot. This test needs no model weights or GPU.
+Start the [browser viewer](client/README.md) and open
+<http://127.0.0.1:8080>. It shows **NO FRAMES** while the relay is down.
+In a second terminal, start clock mode (the default):
+
+```sh
+uv run python -m server.relay --mode time
+```
+
+The viewer connects automatically and displays the relay's current UTC time
+to milliseconds, drawn into the WebP frames. Compare it with a local UTC
+clock for a visual latency check. Clock skew between machines affects that
+comparison. Clock mode needs no model or GPU.
+
+### Test LingBot mode with dummy frames
+
+Stop clock mode first. Run these commands in separate terminals:
 
 ```sh
 uv run python -m server.relay.dummy_source
 ```
 
 ```sh
-uv run python -m server.relay --seed server/vlm/fixtures/clear-stone-passage.webp
+uv run python -m server.relay --mode lingbot --seed server/vlm/fixtures/clear-stone-passage.webp
 ```
 
-```sh
-uv run python -m server.relay.probe --frames 16
-```
-
-The probe should print 16 binary WebP messages. The dummy source uses port
-`30000` by default; if it is occupied, pass `--port 30010` to the dummy source
+The dummy source exercises both LingBot batch formats. Use the viewer or
+`uv run python -m server.relay.probe --frames 16` to check the stream. LingBot
+mode serves one frame client at a time, so close the viewer before using the
+probe. If port `30000` is occupied, pass `--port 30010` to the dummy source
 and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
 
 ## Run the same relay on EC2
 
-To measure the network path over SSH, run the same dummy source and relay
-commands from a checkout under `/opt/dlami/nvme/work/` on EC2. To include live
-generation instead, start LingBot in place of the dummy source and run the
-relay with its default model seed:
+From a checkout under `/opt/dlami/nvme/work/` on EC2, run the relay in
+`--mode time` for the clock test. For live generation, start LingBot on EC2
+and run the relay in LingBot mode with its default model seed:
 
 ```sh
-uv run python -m server.relay
+uv run python -m server.relay --mode lingbot
 ```
 
-The relay listens on EC2 loopback and starts generation when a client connects
-to `/frames`. It sends one binary WebP per message at up to 16 fps and closes
-after one chunk by default. Pass `--chunks 4` to test scripted camera motion
-across chunks. Only one frame client can generate at a time.
+The relay listens on EC2 loopback. LingBot mode starts generation when a
+client connects to `/frames` and closes after one chunk by default. Pass
+`--chunks 4` to test scripted camera motion across chunks.
 
 On your laptop, forward an unused port to the EC2 relay:
 
@@ -123,16 +132,16 @@ On your laptop, forward an unused port to the EC2 relay:
 ssh -N -L 127.0.0.1:8766:127.0.0.1:8765 <user>@<ec2-host>
 ```
 
-In another laptop terminal, from the repository root, run the probe:
+Run the viewer locally and open
+<http://127.0.0.1:8080/?frames=ws://127.0.0.1:8766/frames> to use the tunnel.
+Alternatively, run the probe from the repository root:
 
 ```sh
 uv run python -m server.relay.probe --url ws://127.0.0.1:8766/frames --frames 16
 ```
 
 The probe reports elapsed time from before the WebSocket connection to each
-received frame. Compare the dummy-source runs locally and through the tunnel
-with the same frame count; the readings are client-observed arrival times,
-not one-way network latency. The browser viewer is separate from this test.
+received frame, not one-way network latency.
 
 ## Test Qwen4 frame analysis
 

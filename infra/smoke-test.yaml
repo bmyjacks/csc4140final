@@ -34,9 +34,19 @@
             chdir: "{{ smoke_dir.path }}/server"
             argv: "{{ item }}"
           loop:
-            - ["/bin/bash", "lingbot/smoke-test.sh", "--out-dir", "{{ smoke_dir.path }}/smoke_frames"]
+            - [
+                "/bin/bash",
+                "lingbot/smoke-test.sh",
+                "--out-dir",
+                "{{ smoke_dir.path }}/smoke_frames",
+              ]
             - ["/bin/bash", "vlm/smoke-test.sh"]
-            - ["/bin/bash", "sfx/smoke-test.sh", "--output", "{{ smoke_dir.path }}/sfx-test.wav"]
+            - [
+                "/bin/bash",
+                "sfx/smoke-test.sh",
+                "--output",
+                "{{ smoke_dir.path }}/sfx-test.wav",
+              ]
           loop_control:
             label: "{{ item[1] }}"
           register: smoke_result

@@ -73,7 +73,9 @@ def main() -> None:
                 is_frame_message = mtype in ("frame", "video_frame")
                 if is_batch:
                     payload = (
-                        ws.recv() if mtype == "frame_batch_header" else msg.get("payload")
+                        ws.recv()
+                        if mtype == "frame_batch_header"
+                        else msg.get("payload")
                     )
                     frames = split_webp_batch(msg, payload)
                 else:

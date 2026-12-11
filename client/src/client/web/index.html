@@ -11,8 +11,21 @@
   <body>
     <main>
       <canvas id="scene" aria-label="Game scene"></canvas>
-      <p id="source">MOCK STREAM</p>
-      <p id="scene-status" role="status">Starting WebGPU…</p>
+      <details id="frame-debug" open>
+        <summary>
+          Frame debug
+          <span id="scene-status" role="status">NO FRAMES</span>
+        </summary>
+        <dl>
+          <dt>Relay</dt>
+          <dd id="frame-endpoint">—</dd>
+          <dt>Uploaded</dt>
+          <dd id="frame-count">0</dd>
+          <dt>Frame size</dt>
+          <dd id="frame-size">—</dd>
+        </dl>
+        <p id="frame-detail">Starting viewer…</p>
+      </details>
       <section class="visually-hidden" aria-label="Player HUD">
         <p id="hud-status" role="status">Waiting for HUD</p>
         <p id="player-state">Waiting for Player State</p>

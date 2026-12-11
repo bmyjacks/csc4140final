@@ -20,29 +20,67 @@ body {
   display: block;
 }
 
-#scene-status,
-#source {
+#frame-debug {
   position: fixed;
-  margin: 0;
+  right: 12px;
+  bottom: 12px;
+  width: min(21rem, calc(100% - 24px));
+  box-sizing: border-box;
   background: #101722;
   border: 1px solid #445165;
 }
 
-#source {
-  right: 12px;
-  bottom: 12px;
-  padding: 7px 10px;
-  font:
-    11px ui-monospace,
-    monospace;
-  letter-spacing: 0.12em;
+#frame-debug summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+#frame-debug summary:focus-visible {
+  outline: 2px solid #9fc8ee;
+  outline-offset: 2px;
 }
 
 #scene-status {
-  left: 12px;
-  bottom: 48px;
-  max-width: min(34rem, calc(100% - 48px));
-  padding: 9px 12px;
+  float: right;
+  color: #ffcc85;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 0.05em;
+}
+
+#scene-status[data-live="true"] {
+  color: #a7e2ba;
+}
+
+#frame-debug dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 12px;
+  margin: 0 12px;
+  padding: 9px 0;
+  border-top: 1px solid #445165;
+  font-size: 12px;
+}
+
+#frame-debug dt,
+#frame-detail {
+  color: #a9b7cb;
+}
+
+#frame-debug dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+}
+
+#frame-detail {
+  margin: 0 12px 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .visually-hidden {
