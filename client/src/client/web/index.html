@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LingBot World Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css?v=relay-sound" />
-    <script type="module" src="/viewer.js?v=relay-sound"></script>
+    <link rel="stylesheet" href="/style.css?v=sfx" />
+    <script type="module" src="/viewer.js?v=sfx"></script>
   </head>
   <body>
     <main>
@@ -26,7 +26,7 @@
           <p>Last 5 WASD presses. Newest on the right.</p>
           <details id="relay-text">
             <summary>Relay text</summary>
-            <form id="relay-text-form">
+            <form id="relay-text-form" class="relay-form">
               <label for="relay-text-message">Message to relay</label>
               <textarea id="relay-text-message" rows="2"></textarea>
               <div class="relay-actions">
@@ -39,6 +39,17 @@
                 <figcaption>Last relay echo</figcaption>
                 <pre tabindex="0"></pre>
               </figure>
+            </form>
+          </details>
+          <details id="relay-sfx" open hidden>
+            <summary>SFX model</summary>
+            <form class="relay-form">
+              <label for="sfx-prompt">SFX prompt</label>
+              <input type="text" id="sfx-prompt" required />
+              <div class="relay-actions">
+                <p role="status">Relay disconnected.</p>
+                <button type="submit" disabled>Generate sound</button>
+              </div>
             </form>
           </details>
         </details>

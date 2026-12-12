@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import logging
 import subprocess
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -29,6 +30,7 @@ from server.lingbot.protocol import (
 )
 
 from .clock import stream_clock
+from .sfx import SfxRelay
 
 LOG = logging.getLogger(__name__)
 MAX_FRAME_SIZE = 8 * 1024 * 1024
@@ -141,8 +143,8 @@ async def run(port, handler, source, origins):
         port,
         process_request=route,
         compression=None,
-        # JSON escapes can use up to six bytes per byte of clock text.
-        max_size=8 * 1024,
+        # A 1,000-character SFX prompt can contain escaped surrogate pairs.
+        max_size=16 * 1024,
         max_queue=1,
         origins=[
             None,
@@ -172,8 +174,13 @@ def main():
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--size", default=SIZE)
     parser.add_argument("--chunks", type=int, default=1)
+    parser.add_argument(
+        "--sfx-url", help="Enable SFX in time mode with this HTTP endpoint"
+    )
     args = parser.parse_args()
     if args.mode == "lingbot":
+        if args.sfx_url is not None:
+            parser.error("--sfx-url requires time mode")
         if args.chunks < 1:
             parser.error("--chunks must be at least 1")
         try:
@@ -195,6 +202,16 @@ def main():
         if "libaom-av1" not in encoders.split():
             parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
         handler = stream_clock
+        if args.sfx_url is not None:
+            try:
+                endpoint = urlsplit(args.sfx_url)
+            except ValueError as exc:
+                parser.error(f"Invalid --sfx-url: {exc}")
+            if endpoint.scheme not in ("http", "https") or not endpoint.hostname:
+                parser.error("--sfx-url must be an absolute HTTP(S) URL")
+            if "libopus" not in encoders.split():
+                parser.error("SFX output requires ffmpeg with the libopus encoder")
+            handler = partial(stream_clock, sfx=SfxRelay(args.sfx_url))
         source = "UTC clock, AV1"
 
     logging.basicConfig(

@@ -22,6 +22,7 @@ from server.lingbot.protocol import SIZE
 from .audio import CONFIG as AUDIO_CONFIG
 from .audio import stream_audio
 from .av1 import stream_av1
+from .sfx import CONFIG as SFX_CONFIG
 
 LOG = logging.getLogger(__name__)
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
@@ -165,7 +166,7 @@ async def echo_text(client, clock_input, message):
     await client.send(json.dumps(reply, ensure_ascii=False))
 
 
-async def receive_clock_input(client, clock_input, params):
+async def receive_clock_input(client, clock_input, params, sfx):
     text_enabled = params.get("clock-text") == ["1"]
     audio_enabled = params.get("clock-audio") == ["1"]
     audio_task = None
@@ -176,6 +177,8 @@ async def receive_clock_input(client, clock_input, params):
             await client.send("clock-text-v1")
         if audio_enabled:
             await client.send(AUDIO_CONFIG)
+        if sfx is not None:
+            await client.send(SFX_CONFIG)
         async for raw in client:
             if not isinstance(raw, str):
                 continue
@@ -192,6 +195,8 @@ async def receive_clock_input(client, clock_input, params):
                     clock_input.keys.append(key)
             elif text_enabled and kind == "text":
                 await echo_text(client, clock_input, message)
+            elif sfx is not None and kind == "sfx":
+                await sfx.submit(client, message)
             elif audio_enabled and kind == "audio":
                 enabled = message.get("enabled")
                 stream_id = message.get("id")
@@ -215,11 +220,15 @@ async def receive_clock_input(client, clock_input, params):
             await asyncio.gather(audio_task, return_exceptions=True)
 
 
-async def stream_clock(client):
+async def stream_clock(client, sfx=None):
     clock_input = ClockInput()
     params = parse_qs(urlsplit(client.request.path).query)
+    if params.get("sfx") != ["1"]:
+        sfx = None
     async with asyncio.TaskGroup() as tasks:
-        reader = tasks.create_task(receive_clock_input(client, clock_input, params))
+        reader = tasks.create_task(
+            receive_clock_input(client, clock_input, params, sfx)
+        )
         try:
             await stream_av1(
                 client,

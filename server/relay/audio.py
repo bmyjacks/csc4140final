@@ -13,6 +13,7 @@ CONFIG = "clock-audio-v1"
 PACKET_HEADER = Struct("<BII")  # Audio tag, stream ID, and 20 ms packet index.
 AUDIO_TAG = 2
 PACKET_INTERVAL = 0.02
+OPUS_OPTIONS = ("-c:a", "libopus", "-b:a", "192k", "-vbr", "off")
 TICK = r"0.15*sin(2*PI*880*t)*max(0\,1-20*mod(t\,1))"
 MOCK_AUDIO = (
     "anoisesrc=r=48000:a=0.12:c=pink:s=11:n=960[left];"
@@ -31,12 +32,7 @@ FFMPEG = (
     "lavfi",
     "-i",
     MOCK_AUDIO,
-    "-c:a",
-    "libopus",
-    "-b:a",
-    "192k",
-    "-vbr",
-    "off",
+    *OPUS_OPTIONS,
     "-frame_duration",
     "20",
     "-f",

@@ -67,7 +67,7 @@ body {
   font-weight: 600;
 }
 
-.debug-panel :is(summary, textarea, button, pre):focus-visible {
+.debug-panel :is(summary, input, textarea, button, pre):focus-visible {
   outline: 2px solid #9fc8ee;
   outline-offset: -2px;
 }
@@ -117,19 +117,19 @@ body {
   overflow-wrap: anywhere;
 }
 
-:is(#relay-text, #relay-audio) > summary {
+:is(#relay-text, #relay-audio, #relay-sfx) > summary {
   border-top: 1px solid #445165;
   font-size: 12px;
 }
 
-#relay-text-form {
+.relay-form {
   display: grid;
   gap: 8px;
   margin: 0 12px 12px;
   font-size: 12px;
 }
 
-#relay-text-form textarea,
+.relay-form :is(input, textarea),
 .relay-actions button {
   padding: 8px;
   border: 1px solid #445165;
@@ -138,10 +138,13 @@ body {
   font: inherit;
 }
 
-#relay-text-form textarea {
+.relay-form :is(input, textarea) {
   min-width: 0;
-  resize: vertical;
   font-size: 16px;
+}
+
+.relay-form textarea {
+  resize: vertical;
 }
 
 .relay-actions {
@@ -163,8 +166,12 @@ body {
   cursor: default;
 }
 
-#relay-text-form p,
-#relay-text-form figure,
+#relay-sfx button {
+  flex-shrink: 0;
+}
+
+.relay-form p,
+.relay-form figure,
 #relay-audio p {
   margin: 0;
 }

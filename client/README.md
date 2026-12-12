@@ -28,8 +28,8 @@ plus:
   with the relay's time-mode frames using synchronized clocks.
 - **Render FPS:** Newly drawn relay frames per second.
 - **Incoming bitrate:** Video frame payload throughput, excluding transport overhead.
-- **Relay sound:** Clock-mode playback controls and a separate audio payload
-  bitrate. Select **Play sound** to allow the browser to start audio.
+- **Relay sound:** Clock test playback controls and the test signal's payload
+  bitrate. Select **Play sound** to start the noise and ticking.
 - **Receive to draw:** Time from receiving the last drawn frame in the browser
   to submitting its draw to WebGPU. It excludes network transit.
 - **Last frame age:** Time since the last new frame was drawn. It keeps
@@ -40,10 +40,10 @@ plus:
 For same-origin WebSocket routes, the browser uses `ws:` for HTTP and `wss:`
 for HTTPS.
 
-| Route           | Message                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | Clock mode sends ordered AV1 chunks and optionally interleaves Opus packets. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
-| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed.             |
+| Route           | Message                                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/frames`       | Clock mode sends ordered AV1 chunks and can interleave test audio packets and SFX clips. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
+| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed.                         |
 
 For the keyboard round-trip test, the viewer adds `clock-input=1` to the
 frame WebSocket query. Only time mode replies with the text message
@@ -103,3 +103,19 @@ tag byte `2`, the stream ID and the zero-based packet index as unsigned
 The tag distinguishes audio from AV1 key (`1`) and delta (`0`) chunks.
 Encoder failures return `{"type":"audio-error","id":1}` without stopping
 video. Audio starts only after a browser playback gesture.
+
+With [SFX enabled on the clock relay](../README.md#generate-sound-effects-in-time-mode),
+**Input debug → SFX model** shows a separate prompt field. **Generate sound**
+submits the prompt and enables playback. The viewer plays the complete clip
+when ready and mutes the noise and ticking only while the clip plays. The
+prompt stays in the field for a manual retry; requests are never replayed
+automatically after a disconnect.
+
+The viewer adds `sfx=1` to the `/frames` query; a configured clock relay
+announces `sfx-v1`. The browser sends
+`{"type":"sfx","id":1,"prompt":"Heavy stone door grinding open"}`. The ID must
+be a nonzero unsigned 32-bit integer and the prompt must contain non-blank
+text of at most 1,000 Unicode code points. A success is one binary message:
+tag byte `3`, the request ID as a little-endian unsigned 32-bit integer,
+then the complete Ogg Opus clip (up to 128 KiB). Invalid, busy, and failed
+requests return a `sfx-error` JSON object with the request `id` and a `message`.

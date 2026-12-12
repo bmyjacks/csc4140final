@@ -16,3 +16,6 @@ The reported HP, Stamina, and Player Level of the player character. It is indepe
 **Player Level**:
 The player character's progression level.
 _Avoid_: Stage
+
+**SFX Prompt**:
+A text description of the sound the SFX model should generate.

@@ -113,6 +113,22 @@ test. The relay sends 48 kHz stereo Opus at a fixed 192 Kbps, and the viewer
 reports the audio payload bitrate separately. This stresses a steady audio
 bandwidth budget; the eventual game peak depends on its audio encoder settings.
 
+### Generate sound effects in time mode
+
+On the model host, start Stable Audio with `./server/sfx/launch.sh`. Start the
+clock relay on the same host with FFmpeg's `libaom-av1` and `libopus` encoders
+available:
+
+```sh
+uv run python -m server.relay --mode time --sfx-url http://127.0.0.1:30002/sfx
+```
+
+Connect the viewer through the [same SSH tunnel](#run-the-same-relay-on-ec2).
+In **Input debug → SFX model**, enter an **SFX prompt** such as “Heavy stone
+door grinding open” and select **Generate sound**. The relay allows one
+generation at a time. The three-second clip plays when ready. If clock test
+audio is enabled, the viewer mutes it during the clip and restores it afterward.
+
 ### Test LingBot mode with dummy frames
 
 Stop clock mode first. Run these commands in separate terminals:

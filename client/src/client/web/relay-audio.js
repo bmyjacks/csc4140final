@@ -15,6 +15,19 @@ export function createRelayAudio(panel) {
   let context;
   let stream;
   let nextId = 0;
+  let backgroundMuted = false;
+
+  function updatePlaybackStatus() {
+    const message = backgroundMuted ? "Paused for SFX." : "Playing";
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function setBackgroundMuted(muted) {
+    backgroundMuted = muted;
+    if (!stream) return;
+    stream.gain.gain.value = muted ? 0 : 1;
+    if (stream.playAt) updatePlaybackStatus();
+  }
 
   function updateButton() {
     button.disabled = !supported || (!sender && !context);
@@ -49,6 +62,7 @@ export function createRelayAudio(panel) {
       bytes: 0,
       lastPacketAt: performance.now(),
     };
+    audio.gain.gain.value = backgroundMuted ? 0 : 1;
     audio.gain.connect(context.destination);
     audio.decoder = new AudioDecoder({
       output(samples) {
@@ -73,7 +87,7 @@ export function createRelayAudio(panel) {
           source.connect(audio.gain);
           source.start(audio.playAt);
           audio.playAt += buffer.duration;
-          if (status.textContent !== "Playing") status.textContent = "Playing";
+          updatePlaybackStatus();
         } finally {
           samples.close();
         }
@@ -193,5 +207,5 @@ export function createRelayAudio(panel) {
     status.textContent = "Relay disconnected.";
   }
 
-  return { receive, receivePacket, sample, disconnect };
+  return { receive, receivePacket, sample, disconnect, setBackgroundMuted };
 }
