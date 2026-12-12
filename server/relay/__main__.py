@@ -160,11 +160,6 @@ async def run(port, handler, source, origins):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("time", "lingbot"), default="time")
-    parser.add_argument(
-        "--format",
-        choices=("av1", "webp"),
-        help="Explicitly specify the mode's format (time: AV1; LingBot: WebP)",
-    )
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--origin",
@@ -178,9 +173,6 @@ def main():
     parser.add_argument("--size", default=SIZE)
     parser.add_argument("--chunks", type=int, default=1)
     args = parser.parse_args()
-    frame_format = "av1" if args.mode == "time" else "webp"
-    if args.format not in (None, frame_format):
-        parser.error(f"{args.mode} mode only supports --format {frame_format}")
     if args.mode == "lingbot":
         if args.chunks < 1:
             parser.error("--chunks must be at least 1")
@@ -190,7 +182,7 @@ def main():
             parser.error(f"Could not read seed image: {exc}")
         request = init_message(seed, args.prompt, args.size, args.chunks)
         handler = lingbot_handler(args.ws_url, request, args.chunks)
-        source = f"LingBot at {args.ws_url}"
+        source = f"LingBot at {args.ws_url}, WEBP"
     else:
         try:
             encoders = subprocess.check_output(
@@ -203,15 +195,13 @@ def main():
         if "libaom-av1" not in encoders.split():
             parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
         handler = stream_clock
-        source = "UTC clock"
+        source = "UTC clock, AV1"
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
     try:
-        asyncio.run(
-            run(args.port, handler, f"{source}, {frame_format.upper()}", args.origin)
-        )
+        asyncio.run(run(args.port, handler, source, args.origin))
     except KeyboardInterrupt:
         pass
 
