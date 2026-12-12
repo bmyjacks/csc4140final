@@ -1,8 +1,7 @@
-- name: Set up the SGLang environment and prepare models
+- name: Set up the SGLang environment
   hosts: all
   remote_user: root
   vars:
-    model_source: pull
     data_dir: /opt/dlami/nvme
     uv_cache: "{{ data_dir }}/uv-cache"
     venv: "{{ data_dir }}/csc4140-venv"
@@ -35,12 +34,3 @@
               - msgspec
               - websocket-client
           when: not ansible_check_mode
-
-    - name: Prepare LingBot World, Qwen4, and Stable Audio models
-      ansible.builtin.script:
-        cmd: "{{ item }} {{ model_source | quote }}"
-        executable: /bin/bash
-      loop:
-        - download-lingbot.sh
-        - download-vlm.sh
-        - download-sfx.sh

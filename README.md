@@ -20,16 +20,28 @@ all use GPU 0. Run their smoke tests one at a time.
 ## Prepare the model host
 
 [`infra/prepare-models.yaml`](infra/prepare-models.yaml) sets up the SGLang
-environment and pulls the LingBot, Qwen4, and Stable Audio models from S3.
+environment. [`infra/download-models.yaml`](infra/download-models.yaml) pulls
+LingBot World, Qwen4, and Stable Audio from S3 by default.
 
-Run [`infra/smoke-test.yaml`](infra/smoke-test.yaml) separately after preparing
-the host. It starts and tests each service in turn; leave ports `30000`–`30002`
-free.
+On a new host, prepare the environment and pull all three models before
+running [`infra/smoke-test.yaml`](infra/smoke-test.yaml). The smoke test starts
+each service in turn; leave ports `30000`–`30002` free.
 
 ```bash
 ansible-playbook -i path/to/inventory infra/prepare-models.yaml
+ansible-playbook -i path/to/inventory infra/download-models.yaml
 ansible-playbook -i path/to/inventory infra/smoke-test.yaml
 ```
+
+On a prepared host, run just the download playbook. Use `--tags lingbot`,
+`--tags vlm`, or `--tags sfx` to pull only that model. For example, to pull
+Qwen4:
+
+```bash
+ansible-playbook -i path/to/inventory infra/download-models.yaml --tags vlm
+```
+
+Add `-e model_source=download` to download from Hugging Face instead of S3.
 
 ## Run a standalone smoke test
 

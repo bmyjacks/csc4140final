@@ -1,0 +1,24 @@
+- name: Download model weights
+  hosts: all
+  remote_user: root
+  vars:
+    model_source: pull
+
+  tasks:
+    - name: Download LingBot World
+      ansible.builtin.script:
+        cmd: "download-lingbot.sh {{ model_source | quote }}"
+        executable: /bin/bash
+      tags: lingbot
+
+    - name: Download Qwen4
+      ansible.builtin.script:
+        cmd: "download-vlm.sh {{ model_source | quote }}"
+        executable: /bin/bash
+      tags: vlm
+
+    - name: Download Stable Audio
+      ansible.builtin.script:
+        cmd: "download-sfx.sh {{ model_source | quote }}"
+        executable: /bin/bash
+      tags: sfx
