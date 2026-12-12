@@ -106,6 +106,13 @@ Open **Input debug → Relay text** to send a message over the same connection.
 The clock relay echoes the text, adds it to the next generated clock frame,
 and the viewer shows the round-trip time.
 
+Open **Frame debug → Relay sound → Play sound** to hear the clock relay's
+test signal over the same connection. It mixes independent stereo pink noise
+with a short tick every second. FFmpeg needs the `libopus` encoder for this
+test. The relay sends 48 kHz stereo Opus at a fixed 192 Kbps, and the viewer
+reports the audio payload bitrate separately. This stresses a steady audio
+bandwidth budget; the eventual game peak depends on its audio encoder settings.
+
 ### Test LingBot mode with dummy frames
 
 Stop clock mode first. Run these commands in separate terminals:

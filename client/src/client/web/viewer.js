@@ -1,4 +1,5 @@
 import { createRenderer } from "./renderer.js?v=av1";
+import { createRelayAudio } from "./relay-audio.js?v=1";
 import { createRelayText } from "./relay-text.js?v=1";
 
 const clockVideoConfig = {
@@ -24,6 +25,7 @@ const localKeys = document.querySelector("#local-keys");
 const inputRelayStatus = document.querySelector("#input-relay-status");
 const hudStatus = document.querySelector("#hud-status");
 const accessibleState = document.querySelector("#player-state");
+const relayAudio = createRelayAudio(document.querySelector("#relay-audio"));
 const relayText = createRelayText(document.querySelector("#relay-text-form"));
 const keyHistory = [];
 let sendClockInput;
@@ -200,6 +202,7 @@ async function start() {
   const statsTimer = setInterval(() => {
     const now = performance.now();
     const elapsed = now - sampledAt;
+    relayAudio.sample(now, elapsed);
     const fps = ((1000 * drawnFrames) / elapsed).toFixed(1);
     const bitrate = `${((8 * receivedBytes) / elapsed).toFixed(1)} Kbps`;
     if (frameFps.textContent !== fps) frameFps.textContent = fps;
@@ -361,6 +364,7 @@ async function start() {
     closeVideoDecoder();
     setClockInput(undefined);
     relayText.disconnect();
+    relayAudio.disconnect(true);
     resize.disconnect();
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
@@ -386,6 +390,7 @@ async function start() {
   showSceneStatus(false, "Waiting for relay frames…");
   frameStream.searchParams.set("clock-input", "1");
   frameStream.searchParams.set("clock-text", "1");
+  frameStream.searchParams.set("clock-audio", "1");
   const videoSupported =
     typeof VideoDecoder !== "undefined" &&
     (await VideoDecoder.isConfigSupported(clockVideoConfig).catch(() => null))
@@ -403,11 +408,12 @@ async function start() {
         return;
       }
       if (typeof data === "string") {
-        relayText.receive(data, send);
+        if (!relayAudio.receive(data, send)) relayText.receive(data, send);
         return;
       }
       if (!(data instanceof ArrayBuffer) || data.byteLength > 8 * 1024 * 1024)
         return;
+      if (relayAudio.receivePacket(data)) return;
       receivedBytes += data.byteLength;
       const receivedAt = performance.now();
       if (videoDecoder) {
@@ -423,6 +429,7 @@ async function start() {
       closeVideoDecoder();
       setClockInput(undefined);
       relayText.disconnect();
+      relayAudio.disconnect();
       sceneOnline = false;
       drawnFrames = 0;
       receivedBytes = 0;

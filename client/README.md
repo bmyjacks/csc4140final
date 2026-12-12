@@ -27,7 +27,9 @@ plus:
 - **Local UTC:** The browser's clock, displayed to milliseconds. Compare it
   with the relay's time-mode frames using synchronized clocks.
 - **Render FPS:** Newly drawn relay frames per second.
-- **Incoming bitrate:** Binary frame payload throughput, excluding transport overhead.
+- **Incoming bitrate:** Video frame payload throughput, excluding transport overhead.
+- **Relay sound:** Clock-mode playback controls and a separate audio payload
+  bitrate. Select **Play sound** to allow the browser to start audio.
 - **Receive to draw:** Time from receiving the last drawn frame in the browser
   to submitting its draw to WebGPU. It excludes network transit.
 - **Last frame age:** Time since the last new frame was drawn. It keeps
@@ -38,10 +40,10 @@ plus:
 For same-origin WebSocket routes, the browser uses `ws:` for HTTP and `wss:`
 for HTTPS.
 
-| Route           | Message                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | Clock mode sends an announcement followed by ordered AV1 chunks. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
-| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
+| Route           | Message                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/frames`       | Clock mode sends ordered AV1 chunks and optionally interleaves Opus packets. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
+| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed.             |
 
 For the keyboard round-trip test, the viewer adds `clock-input=1` to the
 frame WebSocket query. Only time mode replies with the text message
@@ -90,3 +92,14 @@ presentation timestamp in microseconds, followed by one AV1 temporal unit.
 The viewer decodes chunks in order with WebCodecs and draws them with WebGPU.
 On decode errors or excessive decode backlog, it reconnects and starts from
 the new connection's first keyframe.
+
+For audio, the viewer adds `clock-audio=1` to the `/frames` query. Clock mode
+announces `clock-audio-v1`. The browser starts a stream with
+`{"type":"audio","id":1,"enabled":true}` and stops it with
+`{"type":"audio","enabled":false}`. The stream ID is a nonzero unsigned
+32-bit integer chosen by the browser. Each audio binary message starts with
+tag byte `2`, the stream ID and the zero-based packet index as unsigned
+32-bit little-endian integers, then a raw Opus packet (48 kHz stereo, 20 ms).
+The tag distinguishes audio from AV1 key (`1`) and delta (`0`) chunks.
+Encoder failures return `{"type":"audio-error","id":1}` without stopping
+video. Audio starts only after a browser playback gesture.

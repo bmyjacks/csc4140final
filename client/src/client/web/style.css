@@ -117,7 +117,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-#relay-text > summary {
+:is(#relay-text, #relay-audio) > summary {
   border-top: 1px solid #445165;
   font-size: 12px;
 }
@@ -130,7 +130,7 @@ body {
 }
 
 #relay-text-form textarea,
-#relay-text-form button {
+.relay-actions button {
   padding: 8px;
   border: 1px solid #445165;
   background: #0c1017;
@@ -144,28 +144,45 @@ body {
   font-size: 16px;
 }
 
-.relay-text-actions {
+.relay-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-#relay-text-form button {
+.relay-actions button {
   min-height: 44px;
   padding-inline: 14px;
   color: #a7e2ba;
   cursor: pointer;
 }
 
-#relay-text-form button:disabled {
+.relay-actions button:disabled {
   color: #a9b7cb;
   cursor: default;
 }
 
 #relay-text-form p,
-#relay-text-form figure {
+#relay-text-form figure,
+#relay-audio p {
   margin: 0;
+}
+
+#relay-audio .relay-actions {
+  margin: 0 12px 12px;
+}
+
+@media (max-width: 580px) {
+  #frame-debug:has(#relay-audio:not([hidden])) dl {
+    row-gap: 2px;
+    padding-block: 6px;
+  }
+
+  #frame-debug:has(#relay-audio:not([hidden])) > summary,
+  #relay-audio > summary {
+    padding-block: 8px;
+  }
 }
 
 #relay-text-form pre {

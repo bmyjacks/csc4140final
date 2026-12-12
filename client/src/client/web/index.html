@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LingBot World Viewer</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css?v=relay-text" />
-    <script type="module" src="/viewer.js?v=relay-text"></script>
+    <link rel="stylesheet" href="/style.css?v=relay-sound" />
+    <script type="module" src="/viewer.js?v=relay-sound"></script>
   </head>
   <body>
     <main>
@@ -29,7 +29,7 @@
             <form id="relay-text-form">
               <label for="relay-text-message">Message to relay</label>
               <textarea id="relay-text-message" rows="2"></textarea>
-              <div class="relay-text-actions">
+              <div class="relay-actions">
                 <p id="relay-text-status" role="status">
                   Requires a clock relay.
                 </p>
@@ -66,6 +66,18 @@
             <dd id="frame-age">—</dd>
           </dl>
           <p id="frame-detail">Starting viewer…</p>
+          <details id="relay-audio" hidden>
+            <summary>
+              Relay sound
+              <span id="audio-bitrate" class="debug-summary-value"
+                >0.0 Kbps</span
+              >
+            </summary>
+            <div class="relay-actions">
+              <p role="status">Sound off.</p>
+              <button type="button" disabled>Play sound</button>
+            </div>
+          </details>
         </details>
       </div>
       <section class="visually-hidden" aria-label="Player HUD">

@@ -19,6 +19,8 @@ from websockets.exceptions import ConnectionClosed
 
 from server.lingbot.protocol import SIZE
 
+from .audio import CONFIG as AUDIO_CONFIG
+from .audio import stream_audio
 from .av1 import stream_av1
 
 LOG = logging.getLogger(__name__)
@@ -165,11 +167,15 @@ async def echo_text(client, clock_input, message):
 
 async def receive_clock_input(client, clock_input, params):
     text_enabled = params.get("clock-text") == ["1"]
+    audio_enabled = params.get("clock-audio") == ["1"]
+    audio_task = None
     try:
         if params.get("clock-input") == ["1"]:
             await client.send("clock-input-v1")
         if text_enabled:
             await client.send("clock-text-v1")
+        if audio_enabled:
+            await client.send(AUDIO_CONFIG)
         async for raw in client:
             if not isinstance(raw, str):
                 continue
@@ -186,8 +192,27 @@ async def receive_clock_input(client, clock_input, params):
                     clock_input.keys.append(key)
             elif text_enabled and kind == "text":
                 await echo_text(client, clock_input, message)
+            elif audio_enabled and kind == "audio":
+                enabled = message.get("enabled")
+                stream_id = message.get("id")
+                if type(enabled) is not bool:
+                    continue
+                if enabled and (
+                    type(stream_id) is not int or not 0 < stream_id < 2**32
+                ):
+                    continue
+                if audio_task is not None:
+                    audio_task.cancel()
+                    await asyncio.gather(audio_task, return_exceptions=True)
+                    audio_task = None
+                if enabled:
+                    audio_task = asyncio.create_task(stream_audio(client, stream_id))
     except ConnectionClosed:
         pass
+    finally:
+        if audio_task is not None:
+            audio_task.cancel()
+            await asyncio.gather(audio_task, return_exceptions=True)
 
 
 async def stream_clock(client):
