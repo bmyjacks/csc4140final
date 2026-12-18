@@ -14,8 +14,11 @@ from websockets.asyncio.server import serve
 from websockets.exceptions import WebSocketException
 
 from server.lingbot.protocol import (
+    BATCH_TIMEOUT,
     BATCH_TYPES,
+    COLD_START_TIMEOUT,
     FPS,
+    FRAME_BYTES,
     FRAMES_PER_REQUEST,
     PROMPT,
     SEED,
@@ -23,84 +26,89 @@ from server.lingbot.protocol import (
     WS_URL,
     camera_event,
     decode_message,
-    extract_webp_frames,
     init_message,
-    is_webp,
-    split_webp_batch,
+    split_rgb_batch,
 )
 
+from .av1 import BATCH_END, LINGBOT_CONFIG, open_encoder, read_time_base, send_packet
 from .clock import stream_clock
 from .sfx import SfxRelay
 
 LOG = logging.getLogger(__name__)
-MAX_FRAME_SIZE = 8 * 1024 * 1024
-MAX_BATCH_SIZE = FRAMES_PER_REQUEST * MAX_FRAME_SIZE + 64 * 1024
+MAX_BATCH_SIZE = FRAMES_PER_REQUEST * FRAME_BYTES + 64 * 1024
 
 
-async def receive(upstream):
-    try:
-        return await asyncio.wait_for(upstream.recv(), timeout=300)
-    except TimeoutError as exc:
-        raise TimeoutError("LingBot sent no message for 300 seconds") from exc
+async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
+    async with asyncio.timeout(timeout):
+        while True:
+            raw = await upstream.recv()
+            if isinstance(raw, str):
+                continue
+            message = decode_message(raw)
+            kind = message.get("type")
+            if kind == "error":
+                raise ValueError(f"LingBot returned an error: {message}")
+            if kind not in BATCH_TYPES:
+                continue
+            payload = (
+                await upstream.recv()
+                if kind == "frame_batch_header"
+                else message.get("payload")
+            )
+            return split_rgb_batch(message, payload), message.get(
+                "is_final_frame_batch", True
+            )
 
 
 async def relay_frames(client, ws_url, request, chunks):
     loop = asyncio.get_running_loop()
-    async with connect(
-        ws_url,
-        proxy=None,
-        compression=None,
-        max_size=MAX_BATCH_SIZE,
-        max_queue=2,
-        ping_timeout=300,
-    ) as upstream:
+    await client.send(LINGBOT_CONFIG)
+    async with (
+        connect(
+            ws_url,
+            proxy=None,
+            compression=None,
+            max_size=MAX_BATCH_SIZE,
+            max_queue=2,
+            ping_timeout=COLD_START_TIMEOUT,
+        ) as upstream,
+        open_encoder() as encoder,
+    ):
         await upstream.send(request)
-        LOG.info("Started LingBot generation (%d chunks)", chunks)
-        for chunk in range(1, chunks + 1):
-            frame_count = 0
-            chunk_complete = False
-            while not chunk_complete:
-                raw = await receive(upstream)
-                if isinstance(raw, str):
-                    continue
-                message = decode_message(raw)
-                kind = message.get("type")
-                if kind == "error":
-                    raise ValueError(f"LingBot returned an error: {message}")
-                if kind in BATCH_TYPES:
-                    payload = (
-                        await receive(upstream)
-                        if kind == "frame_batch_header"
-                        else message.get("payload")
-                    )
-                    frames = split_webp_batch(message, payload)
-                    chunk_complete = message.get("is_final_frame_batch", True)
-                else:
-                    frames = extract_webp_frames(message)
-                    chunk_complete = kind in ("chunk_done", "done") or (
-                        bool(frames) and frame_count + len(frames) >= FRAMES_PER_REQUEST
-                    )
-                if any(
-                    not is_webp(frame) or len(frame) > MAX_FRAME_SIZE
-                    for frame in frames
-                ):
-                    raise ValueError(
-                        "LingBot returned an invalid or oversized WebP frame"
-                    )
-                frame_count += len(frames)
-                if chunk_complete:
-                    if not frame_count:
-                        raise ValueError(
-                            f"LingBot chunk {chunk} ended without WebP frames"
-                        )
-                    # Start the next chunk while the client plays the tail of this one.
-                    if chunk < chunks:
+        time_base = None
+        chunk = 0
+        pending = asyncio.create_task(receive_batch(upstream, COLD_START_TIMEOUT))
+        try:
+            while pending:
+                frames, final = await pending
+                if final:
+                    chunk += 1
+                    if chunks is None or chunk < chunks:
                         await upstream.send(camera_event(chunk))
+                # Prefetch one batch while the current one plays.
+                pending = (
+                    None
+                    if chunk == chunks
+                    else asyncio.create_task(receive_batch(upstream))
+                )
                 for frame in frames:
                     started = loop.time()
-                    await client.send(frame)
+                    # Zero lookahead: read one packet per input, never during generation.
+                    encoder.stdin.write(frame)
+                    await encoder.stdin.drain()
+                    if time_base is None:
+                        time_base = await read_time_base(encoder.stdout)
+                    await send_packet(client, encoder.stdout, time_base)
                     await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
-            LOG.info("Sent chunk %d/%d (%d frames)", chunk, chunks, frame_count)
+                if pending and not pending.done():
+                    # Suppress brief batch gaps without delaying the next frame.
+                    done, _ = await asyncio.wait([pending], timeout=1)
+                    if not done:
+                        await client.send(BATCH_END)
+        finally:
+            if pending:
+                pending.cancel()
+                await asyncio.gather(pending, return_exceptions=True)
 
 
 def lingbot_handler(ws_url, request, chunks):
@@ -119,7 +127,7 @@ def lingbot_handler(ws_url, request, chunks):
                 )
                 if relay in done:
                     await relay
-            except (OSError, ValueError, WebSocketException) as exc:
+            except (OSError, EOFError, ValueError, WebSocketException) as exc:
                 if not disconnected.done():
                     LOG.error("Frame relay failed: %s", str(exc) or type(exc).__name__)
                     await client.close(code=1011, reason="LingBot frame relay failed")
@@ -172,35 +180,35 @@ def main():
     parser.add_argument("--ws-url", default=WS_URL)
     parser.add_argument("--seed", type=Path, default=SEED)
     parser.add_argument("--prompt", default=PROMPT)
-    parser.add_argument("--size", default=SIZE)
-    parser.add_argument("--chunks", type=int, default=1)
+    parser.add_argument("--size", choices=[SIZE], default=SIZE)
+    parser.add_argument(
+        "--chunks", type=int, help="Stop after this many LingBot chunks"
+    )
     parser.add_argument(
         "--sfx-url", help="Enable SFX in time mode with this HTTP endpoint"
     )
     args = parser.parse_args()
+    try:
+        encoders = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"], text=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder on PATH")
+    if "libaom-av1" not in encoders.split():
+        parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
     if args.mode == "lingbot":
         if args.sfx_url is not None:
             parser.error("--sfx-url requires time mode")
-        if args.chunks < 1:
+        if args.chunks is not None and args.chunks < 1:
             parser.error("--chunks must be at least 1")
         try:
             seed = args.seed.read_bytes()
         except OSError as exc:
             parser.error(f"Could not read seed image: {exc}")
-        request = init_message(seed, args.prompt, args.size, args.chunks)
+        request = init_message(seed, args.prompt, args.chunks)
         handler = lingbot_handler(args.ws_url, request, args.chunks)
-        source = f"LingBot at {args.ws_url}, WEBP"
+        source = f"LingBot at {args.ws_url}, AV1"
     else:
-        try:
-            encoders = subprocess.check_output(
-                ["ffmpeg", "-hide_banner", "-encoders"], text=True, timeout=5
-            )
-        except (OSError, subprocess.SubprocessError):
-            parser.error(
-                "AV1 output requires ffmpeg with the libaom-av1 encoder on PATH"
-            )
-        if "libaom-av1" not in encoders.split():
-            parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
         handler = stream_clock
         if args.sfx_url is not None:
             try:

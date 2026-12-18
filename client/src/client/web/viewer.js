@@ -3,7 +3,7 @@ import { createRelayAudio } from "./relay-audio.js?v=2";
 import { createRelaySfx } from "./relay-sfx.js?v=1";
 import { createRelayText } from "./relay-text.js?v=1";
 
-const clockVideoConfig = {
+const videoConfig = {
   codec: "av01.0.04M.08",
   codedWidth: 832,
   codedHeight: 480,
@@ -11,6 +11,8 @@ const clockVideoConfig = {
 };
 const videoHeaderSize = 9;
 const maxPendingVideoFrames = 8;
+const generationTimeout = 60000;
+const coldStartTimeout = 10 * 60 * 1000;
 
 const canvas = document.querySelector("#scene");
 const sceneStatus = document.querySelector("#frame-status");
@@ -62,8 +64,11 @@ function updateLocalClock() {
   requestAnimationFrame(updateLocalClock);
 }
 
-function showSceneStatus(live, detail = "") {
-  const status = live ? "LIVE FRAMES" : "NO FRAMES";
+function showSceneStatus(
+  live,
+  detail = "",
+  status = live ? "LIVE FRAMES" : "NO FRAMES",
+) {
   if (sceneStatus.textContent !== status) sceneStatus.textContent = status;
   sceneStatus.dataset.live = String(live);
   frameDetail.textContent = detail;
@@ -138,9 +143,9 @@ function connectFeed(url, receive, offline, signal, timeout = 5000) {
     current.addEventListener("close", (event) => {
       clearTimeout(watchdog);
       if (signal.aborted) return;
-      offline(event, failure?.message);
+      const immediate = offline(event, failure?.message);
       if (failure?.retry === false) return;
-      reconnect = setTimeout(connect, delay);
+      reconnect = setTimeout(connect, immediate ? 0 : delay);
       delay = Math.min(delay * 2, 5000);
     });
   }
@@ -174,15 +179,6 @@ function readPlayerState(data) {
   return { hp, maxHp, stamina, maxStamina, playerLevel };
 }
 
-function isWebp(data) {
-  if (data.byteLength < 12) return false;
-  const header = new DataView(data);
-  // WebP starts with "RIFF", a four-byte size, then "WEBP".
-  return (
-    header.getUint32(0) === 0x52494646 && header.getUint32(8) === 0x57454250
-  );
-}
-
 async function start() {
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
@@ -202,8 +198,9 @@ async function start() {
   let receivedBytes = 0;
   let sampledAt = performance.now();
   let sceneOnline = false;
-  let pendingFrame;
-  let decoding = false;
+  let lingbot = false;
+  let retrying = false;
+  let pending = false;
   let videoDecoder;
   let awaitingKeyframe;
   const videoReceiveTimes = new Map();
@@ -269,32 +266,18 @@ async function start() {
       dimensions: `${size.width} × ${size.height}`,
     };
     if (!sceneOnline) {
+      retrying = false;
       sceneOnline = true;
-      showSceneStatus(true);
+      showSceneStatus(true, "", lingbot ? "STREAMING" : undefined);
     }
     scheduleDraw();
   }
 
-  async function decodeFrames() {
-    decoding = true;
-    while (pendingFrame) {
-      const { data, receivedAt, active, healthy } = pendingFrame;
-      pendingFrame = undefined;
-      if (!active()) continue;
-      let frame;
-      try {
-        frame = await createImageBitmap(new Blob([data]));
-      } catch {
-        // A corrupt image should not interrupt playback of subsequent frames.
-        continue;
-      }
-      try {
-        presentFrame(frame, receivedAt, active, healthy);
-      } finally {
-        frame.close();
-      }
+  function showPending() {
+    if (pending && !videoReceiveTimes.size) {
+      sceneOnline = false;
+      showSceneStatus(false, "", "PENDING");
     }
-    decoding = false;
   }
 
   function closeVideoDecoder() {
@@ -305,7 +288,7 @@ async function start() {
 
   function startVideoDecoder(active, healthy, fail) {
     if (!videoSupported) {
-      fail("The clock requires a browser with AV1 WebCodecs support.", false);
+      fail("The relay requires a browser with AV1 WebCodecs support.", false);
       return;
     }
     if (videoDecoder) {
@@ -313,7 +296,7 @@ async function start() {
       return;
     }
     awaitingKeyframe = true;
-    const frameHealthy = () => healthy(5000);
+    const frameHealthy = () => healthy(lingbot ? generationTimeout : 5000);
     videoDecoder = new VideoDecoder({
       output(frame) {
         try {
@@ -322,13 +305,14 @@ async function start() {
           videoReceiveTimes.delete(frame.timestamp);
           if (receivedAt !== undefined)
             presentFrame(frame, receivedAt, active, frameHealthy);
+          showPending();
         } finally {
           frame.close();
         }
       },
       error: () => fail("AV1 decoding failed."),
     });
-    videoDecoder.configure(clockVideoConfig);
+    videoDecoder.configure(videoConfig);
   }
 
   function decodeVideoChunk(data, receivedAt, fail) {
@@ -404,7 +388,7 @@ async function start() {
   frameStream.searchParams.set("sfx", "1");
   const videoSupported =
     typeof VideoDecoder !== "undefined" &&
-    (await VideoDecoder.isConfigSupported(clockVideoConfig).catch(() => null))
+    (await VideoDecoder.isConfigSupported(videoConfig).catch(() => null))
       ?.supported;
   if (feeds.signal.aborted) return;
   connectFeed(
@@ -414,8 +398,19 @@ async function start() {
         setClockInput(send);
         return;
       }
-      if (data === "clock-av1-v1") {
+      if (data === "clock-av1-v1" || data === "lingbot-av1-v1") {
+        lingbot = data === "lingbot-av1-v1";
+        pending = lingbot;
+        if (lingbot) {
+          healthy(coldStartTimeout);
+          showPending();
+        }
         startVideoDecoder(active, healthy, fail);
+        return;
+      }
+      if (lingbot && data === "lingbot-batch-end") {
+        pending = true;
+        showPending();
         return;
       }
       if (typeof data === "string") {
@@ -431,13 +426,9 @@ async function start() {
       receivedBytes += data.byteLength;
       const receivedAt = performance.now();
       if (videoDecoder) {
+        pending = false;
         decodeVideoChunk(data, receivedAt, fail);
-        return;
       }
-      if (!isWebp(data)) return;
-      // Keep one pending WebP when decoding falls behind; the images are independent.
-      pendingFrame = { data, receivedAt, active, healthy };
-      if (!decoding) void decodeFrames();
     },
     ({ code, reason }, failure) => {
       closeVideoDecoder();
@@ -455,14 +446,19 @@ async function start() {
         lastDrawnAt !== undefined || uploadedFrame
           ? " Showing last frame."
           : "";
+      // Retry a lost stream immediately, then back off if the service stays down.
+      const immediate = lingbot && !retrying;
+      retrying = lingbot;
+      pending = false;
       showSceneStatus(
         false,
         `${failure || retry}${lastFrame}${reason ? ` ${reason}` : ""}`,
+        lingbot ? "DISCONNECTED" : undefined,
       );
+      return immediate;
     },
     feeds.signal,
-    // LingBot can take several minutes to deliver its first batch.
-    310000,
+    generationTimeout,
   );
 }
 

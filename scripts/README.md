@@ -1,27 +1,49 @@
-# Test time mode and SFX through an EC2 jump host
+# EC2 scripts
 
-If the jump host has its own key, give it an alias in your laptop's
-`~/.ssh/config`:
+## Set up the host and pull model weights
 
-```sshconfig
-Host sfx-jump
-    HostName YOUR_JUMP_PUBLIC_DNS_OR_IP
-    User ubuntu
-    IdentityFile ~/.ssh/your-jump-key.pem
-    IdentitiesOnly yes
+Run these on your laptop. Ansible connects as the SSH alias's user and
+runs tasks with sudo.
+
+```sh
+bash scripts/setup-host.sh
+bash scripts/prepare-env.sh
+bash scripts/pull-models.sh lingbot
 ```
 
-Replace the hostname, user and key path as needed. The scripts take this alias
-or a `user@host` that your SSH client can already authenticate to. The jump
-host must accept SSH from your laptop and be able to reach SSH on the GPU
-instance at `3.110.180.80`. The GPU key stays on your laptop at
-`~/Downloads/apsouth1.pem`.
+`setup-host.sh` runs `infra/setup-host.yaml` to install system tools and
+sync the repository. `prepare-env.sh` runs `infra/prepare-env.yaml`
+to create the SGLang environment and install its dependencies.
+
+Use `lingbot`, `vlm`, `sfx`, or `all` to select weights to pull from S3.
+Extra arguments go to Ansible, e.g. `bash scripts/pull-models.sh all --list-tasks`.
+
+## Start both tunnels and the local viewer
+
+The scripts use the `aws-gpu` alias in `~/.ssh/config` for the hostname,
+user, key and proxy settings. With the remote relay running, start the
+viewer on your laptop:
+
+```sh
+bash scripts/ec2-client.sh
+```
+
+For another host using your SSH configuration, use `bash scripts/ec2-client.sh --direct ubuntu@YOUR_HOST`.
+The script runs the viewer with `uv` and forwards both ports over one SSH
+connection. Open the link for the remote relay you're running:
+
+- [LingBot or clock](http://127.0.0.1:8080/) — local 8765 to remote 8765.
+- [SFX test](http://127.0.0.1:8080/?frames=ws://127.0.0.1:8767/frames) — local 8767 to remote 8767.
+
+Press Ctrl-C to stop the viewer and both forwards.
+
+## Test time mode and SFX on EC2
 
 Run the scripts from the laptop. First copy the current Git commit to
 `/opt/dlami/nvme/work/sfx-relay-test` on the GPU instance:
 
 ```sh
-./scripts/ec2-sfx.sh sync sfx-jump
+bash scripts/ec2-sfx.sh sync
 ```
 
 Then run these in separate terminals. Wait for the model to finish startup
@@ -29,15 +51,9 @@ before testing a prompt. The GPU instance needs the Stable Audio weights,
 GPU 0 available, and FFmpeg with `libaom-av1` and `libopus`.
 
 ```sh
-./scripts/ec2-sfx.sh model sfx-jump
-./scripts/ec2-sfx.sh relay sfx-jump
-./scripts/ec2-sfx.sh tunnel sfx-jump
-```
-
-From the local repo, serve the viewer:
-
-```sh
-uv run --locked python -m http.server 8080 --bind 127.0.0.1 --directory client/src/client/web
+bash scripts/ec2-sfx.sh model
+bash scripts/ec2-sfx.sh relay
+bash scripts/ec2-client.sh
 ```
 
 Open [the viewer in Chrome](http://127.0.0.1:8080/?frames=ws://127.0.0.1:8767/frames).
@@ -45,5 +61,4 @@ Start the background with **Frame debug → Relay sound → Play sound**, then
 submit a prompt in **Input debug → SFX model**. The noise and ticking should
 go quiet during the generated clip and resume afterward.
 
-To open a shell on the GPU instance through the same jump host, run
-`./scripts/ec2-gpu-ssh.sh sfx-jump`.
+To open a shell on the GPU instance, run `bash scripts/ec2-gpu-ssh.sh`.

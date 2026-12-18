@@ -1,21 +1,21 @@
-"""Serve prerecorded WebP frames using the LingBot WebSocket protocol."""
+"""Serve synthetic RGB24 frames using the LingBot WebSocket protocol."""
 
 import argparse
 import asyncio
 from http import HTTPStatus
-from pathlib import Path
 
 import msgspec.msgpack
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
-from server.lingbot.protocol import FRAMES_PER_REQUEST, decode_message, is_webp
+from server.lingbot.protocol import (
+    FRAMES_PER_REQUEST,
+    HEIGHT,
+    WIDTH,
+    camera_event,
+    decode_message,
+)
 
-FIXTURES = Path(__file__).resolve().parents[1] / "vlm" / "fixtures"
-DEFAULT_FRAMES = [
-    FIXTURES / "clear-stone-passage.webp",
-    FIXTURES / "lava-blocked-passage.webp",
-]
 ROUTE = "/v1/realtime_video/generate"
 
 
@@ -23,10 +23,12 @@ async def send_batch(connection, frames, *, split):
     payload = b"".join(frames)
     header = {
         "type": "frame_batch_header" if split else "frame_batch",
-        "content_type": "image/webp",
+        "content_type": "application/x-raw-rgb",
+        "format": "rgb24",
+        "width": WIDTH,
+        "height": HEIGHT,
         "num_frames": len(frames),
         "total_size": len(payload),
-        "payload_lengths": [len(frame) for frame in frames],
         "is_final_frame_batch": split,
     }
     if not split:
@@ -36,7 +38,7 @@ async def send_batch(connection, frames, *, split):
         await connection.send(payload)
 
 
-async def run(port, frames):
+async def run(port, frames, delay):
     def route(connection, request):
         if request.path != ROUTE:
             return connection.respond(
@@ -50,23 +52,23 @@ async def run(port, frames):
             if (
                 request.get("type") != "init"
                 or request.get("num_frames") != FRAMES_PER_REQUEST
-                or request.get("realtime_output_format") != "webp"
+                or request.get("realtime_output_format") != "raw"
             ):
-                raise ValueError("Expected a LingBot WebP init request")
+                raise ValueError("Expected a LingBot raw init request")
             chunks = request.get("max_chunks")
-            if type(chunks) is not int or chunks < 1:
+            if chunks is not None and (type(chunks) is not int or chunks < 1):
                 raise ValueError("Expected a positive max_chunks")
 
             half = len(frames) // 2
-            for chunk in range(1, chunks + 1):
+            chunk = 0
+            while chunks is None or chunk < chunks:
+                chunk += 1
+                await asyncio.sleep(delay)
                 await send_batch(connection, frames[:half], split=False)
                 await send_batch(connection, frames[half:], split=True)
-                if chunk < chunks:
+                if chunks is None or chunk < chunks:
                     event = decode_message(await connection.recv())
-                    if (
-                        event.get("kind") != "camera_actions"
-                        or event.get("event_id") != chunk
-                    ):
+                    if event != decode_message(camera_event(chunk)):
                         raise ValueError(
                             f"Expected camera action for chunk {chunk + 1}"
                         )
@@ -78,7 +80,14 @@ async def run(port, frames):
                 msgspec.msgpack.encode({"type": "error", "message": str(exc)})
             )
 
-    async with serve(generate, "127.0.0.1", port, process_request=route):
+    async with serve(
+        generate,
+        "127.0.0.1",
+        port,
+        process_request=route,
+        compression=None,
+        max_size=8 * 1024 * 1024,
+    ):
         print(f"Dummy source: ws://127.0.0.1:{port}{ROUTE}", flush=True)
         await asyncio.Future()
 
@@ -86,19 +95,17 @@ async def run(port, frames):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=30000)
-    parser.add_argument(
-        "frames", nargs="*", type=Path, help="WebP files to cycle through"
-    )
+    parser.add_argument("--delay", type=float, default=0, help="Seconds per generation")
     args = parser.parse_args()
+    # A moving bright stripe makes interrupted playback easy to see.
+    stripe = WIDTH // FRAMES_PER_REQUEST
+    frames = []
+    for i in range(FRAMES_PER_REQUEST):
+        row = bytearray(b"\x13\x28\x48" * WIDTH)
+        row[i * stripe * 3 : (i + 1) * stripe * 3] = b"\x52\xed\xd6" * stripe
+        frames.append(bytes(row) * HEIGHT)
     try:
-        images = [path.read_bytes() for path in args.frames or DEFAULT_FRAMES]
-    except OSError as exc:
-        parser.error(f"Could not read frame: {exc}")
-    if not all(map(is_webp, images)):
-        parser.error("All dummy frames must be WebP files")
-    frames = [images[index % len(images)] for index in range(FRAMES_PER_REQUEST)]
-    try:
-        asyncio.run(run(args.port, frames))
+        asyncio.run(run(args.port, frames, args.delay))
     except KeyboardInterrupt:
         pass
 

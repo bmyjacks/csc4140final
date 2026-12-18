@@ -11,6 +11,12 @@
         state: present
         update_cache: true
 
+    - name: Verify FFmpeg has the AV1 encoder required by the relay
+      ansible.builtin.command: ffmpeg -hide_banner -encoders
+      register: ffmpeg_encoders
+      changed_when: false
+      failed_when: ffmpeg_encoders.rc != 0 or 'libaom-av1' not in ffmpeg_encoders.stdout.split()
+
     - name: Install Zellij
       vars:
         zellij_version: v0.46.1

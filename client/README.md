@@ -10,8 +10,8 @@ Open <http://127.0.0.1:8080> in a WebGPU-capable browser. The viewer shows
 **NO FRAMES** until the [central relay](../README.md#test-the-frame-relay-locally)
 delivers a frame. The viewer retries automatically and defaults to
 `ws://127.0.0.1:8765/frames` on local HTTP, or `/frames` on the page's origin
-when hosted. Use `?frames=ws://127.0.0.1:8766/frames` to select another endpoint,
-such as an SSH-forwarded relay. If you change the viewer's HTTP port, pass
+when hosted. Use `?frames=ws://127.0.0.1:8767/frames` to select another endpoint,
+such as the SFX test relay. If you change the viewer's HTTP port, pass
 its origin to the relay with `--origin`, for example
 `--origin http://127.0.0.1:8081`. Player State still needs its own feed at
 `/player-state` on the viewer's origin.
@@ -40,10 +40,10 @@ plus:
 For same-origin WebSocket routes, the browser uses `ws:` for HTTP and `wss:`
 for HTTPS.
 
-| Route           | Message                                                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | Clock mode sends ordered AV1 chunks and can interleave test audio packets and SFX clips. LingBot mode sends one WebP image per message. Binary messages can be up to 8 MiB. |
-| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed.                         |
+| Route           | Message                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/frames`       | Both modes send ordered AV1 chunks. Clock mode can interleave test audio packets and SFX clips. Binary messages can be up to 8 MiB.                 |
+| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
 
 For the keyboard round-trip test, the viewer adds `clock-input=1` to the
 frame WebSocket query. Only time mode replies with the text message
@@ -79,13 +79,20 @@ not announce the text channel.
 
 HP and Stamina are finite numbers between zero and their respective positive
 maxima. Player Level is a positive integer. If the frame feed closes, the viewer
-preserves the last frame, shows **NO FRAMES**, and reconnects. It allows up to
-310 seconds without a frame for LingBot generation; the independent Player
-State feed retries after five seconds of silence. Before the first valid
+preserves the last frame and reconnects. The independent Player State feed
+retries after five seconds of silence. Before the first valid
 snapshot, the HUD shows placeholders.
 
-In clock mode, the relay sends `clock-av1-v1` as a text
-message before any video chunks. The stream is 8-bit AV1 Main profile
+LingBot announces `lingbot-av1-v1` immediately. **Frame debug** shows
+**PENDING** while waiting up to 10 minutes for the first frame, including
+cold-start JIT compilation. During playback the viewer shows **STREAMING**
+and holds the last frame across batch gaps. If a gap lasts more than one
+second, the relay sends `lingbot-batch-end` and the viewer shows **PENDING**.
+After playback starts, the timeout is 60 seconds without video. On timeout
+or connection loss, the viewer shows **DISCONNECTED** and retries immediately. Repeated
+failures use a retry delay.
+
+Clock mode announces `clock-av1-v1`. Both modes use 8-bit AV1 Main profile
 (`av01.0.04M.08`) at 832×480. Each binary message starts with a one-byte
 keyframe flag (1 for key, 0 for delta) and an unsigned 64-bit little-endian
 presentation timestamp in microseconds, followed by one AV1 temporal unit.

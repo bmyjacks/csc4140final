@@ -7,6 +7,9 @@ The player sees a remotely generated scene and a locally drawn heads-up display.
 **Scene Frame**:
 An image of the generated game world at a moment in time.
 
+**Camera Action**:
+A movement of the player's viewpoint that guides how the scene develops. A scripted Camera Action follows a preset sequence rather than live player input.
+
 **Heads-Up Display (HUD)**:
 The overlay that shows the player's HP, Stamina, and Player Level over the scene.
 

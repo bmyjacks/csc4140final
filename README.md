@@ -19,7 +19,7 @@ all use GPU 0. Run their smoke tests one at a time.
 
 ## Prepare the model host
 
-[`infra/prepare-models.yaml`](infra/prepare-models.yaml) sets up the SGLang
+[`infra/prepare-env.yaml`](infra/prepare-env.yaml) sets up the SGLang
 environment. [`infra/download-models.yaml`](infra/download-models.yaml) pulls
 LingBot World, Qwen4, and Stable Audio from S3 by default.
 
@@ -28,7 +28,7 @@ running [`infra/smoke-test.yaml`](infra/smoke-test.yaml). The smoke test starts
 each service in turn; leave ports `30000`–`30002` free.
 
 ```bash
-ansible-playbook -i path/to/inventory infra/prepare-models.yaml
+ansible-playbook -i path/to/inventory infra/prepare-env.yaml
 ansible-playbook -i path/to/inventory infra/download-models.yaml
 ansible-playbook -i path/to/inventory infra/smoke-test.yaml
 ```
@@ -50,12 +50,12 @@ command starts and stops only its own service. The smoke-test playbook calls
 these same scripts.
 
 ```bash
-./server/lingbot/smoke-test.sh
-./server/vlm/smoke-test.sh
-./server/sfx/smoke-test.sh
+bash server/lingbot/smoke-test.sh
+bash server/vlm/smoke-test.sh
+bash server/sfx/smoke-test.sh
 ```
 
-LingBot saves a WebP frame under `/opt/dlami/nvme/work/smoke_frames/`, Qwen4
+LingBot saves a PNG frame under `/opt/dlami/nvme/work/smoke_frames/`, Qwen4
 checks both bundled WebP fixtures, and Stable Audio saves a three-second WAV
 to `/opt/dlami/nvme/work/sfx-test.wav`.
 
@@ -67,7 +67,7 @@ environment for the RTX PRO 6000 Blackwell GPUs.
 With the SGLang environment active, start LingBot:
 
 ```bash
-./server/lingbot/launch.sh
+bash server/lingbot/launch.sh
 ```
 
 For FlashInfer kernel builds, the launcher checks for a compiler and headers
@@ -80,7 +80,7 @@ The CUDA version shown by `nvidia-smi` reports driver support, not the
 installed compiler version.
 
 In a second terminal, run the LingBot smoke test using the repository's uv
-environment. It requests one chunk and saves its first WebP frame under
+environment. It requests one chunk and saves its first RGB frame as a PNG under
 `/opt/dlami/nvme/work/smoke_frames/`.
 
 ```bash
@@ -127,7 +127,7 @@ bandwidth budget; the eventual game peak depends on its audio encoder settings.
 
 ### Generate sound effects in time mode
 
-On the model host, start Stable Audio with `./server/sfx/launch.sh`. Start the
+On the model host, start Stable Audio with `bash server/sfx/launch.sh`. Start the
 clock relay on the same host with FFmpeg's `libaom-av1` and `libopus` encoders
 available:
 
@@ -150,42 +150,49 @@ uv run python -m server.relay.dummy_source
 ```
 
 ```sh
-uv run python -m server.relay --mode lingbot --seed server/vlm/fixtures/clear-stone-passage.webp
+uv run python -m server.relay --mode lingbot
 ```
 
-The dummy source exercises both LingBot batch formats. Use the viewer or
-`uv run python -m server.relay.probe --frames 16` to check the stream. LingBot
+The dummy source ignores the seed and sends a moving stripe in both inline
+and split RGB24 batches. Add `--delay 7` to the dummy source to simulate
+slow generation. Use the viewer or
+`uv run python -m server.relay.probe --frames 32` to check the stream. LingBot
 mode serves one frame client at a time, so close the viewer before using the
 probe. If port `30000` is occupied, pass `--port 30010` to the dummy source
 and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
-LingBot mode passes upstream WebP images through to the browser.
+The relay encodes raw RGB24 with the same FFmpeg AV1 settings as clock mode.
 
 ## Run the same relay on EC2
 
 From a checkout under `/opt/dlami/nvme/work/` on EC2, run the relay in
 `--mode time` for the clock test. For live generation, start LingBot on EC2
-and run the relay in LingBot mode with its default model seed:
+and run the relay in LingBot mode:
 
 ```sh
 uv run python -m server.relay --mode lingbot
 ```
 
-The relay listens on EC2 loopback. LingBot mode starts generation when a
-client connects to `/frames` and closes after one chunk by default. Pass
-`--chunks 4` to test scripted camera motion across chunks.
+The relay and smoke test start from the [forest shrine](server/lingbot/forest-shrine.png)
+and its matching autumn prompt. To change the scene, pass `--seed path/to/image.png`
+and `--prompt "Your scene description"` to either command.
 
-On your laptop, forward an unused port to the EC2 relay:
+The relay listens on EC2 loopback. LingBot mode starts generation when a
+client connects to `/frames` and runs scripted camera actions until disconnect.
+Pass `--chunks 4` to limit each connection to four chunks. Keep the relay and
+LingBot together on the model host: 16 raw 832×480 RGB frames occupy about
+18.3 MiB. Only AV1 video travels to the viewer.
+
+On your laptop, start the viewer and forward local port `8765` to the EC2 relay:
 
 ```sh
-ssh -N -L 127.0.0.1:8766:127.0.0.1:8765 <user>@<ec2-host>
+bash scripts/ec2-client.sh
 ```
 
-Run the viewer locally and open
-<http://127.0.0.1:8080/?frames=ws://127.0.0.1:8766/frames> to use the tunnel.
+Open <http://127.0.0.1:8080/> to use the tunnel.
 Alternatively, run the probe from the repository root:
 
 ```sh
-uv run python -m server.relay.probe --url ws://127.0.0.1:8766/frames --frames 16
+uv run python -m server.relay.probe --frames 16
 ```
 
 The probe reports elapsed time from before the WebSocket connection to each
@@ -201,7 +208,7 @@ it finds one. If the toolkit lacks `libcudart.so`, the launcher adds a linker
 alias pointing to Qwen4's CUDA runtime.
 
 ```bash
-./server/vlm/launch.sh
+bash server/vlm/launch.sh
 ```
 
 Test Qwen4 directly with the two synthetic WebP fixtures. The clear passage
@@ -210,9 +217,8 @@ to return `hazard: true`. The smoke test validates the response format and
 prints the result for comparison.
 
 ```bash
-./server/vlm/test-vlm.sh --frame server/vlm/fixtures/clear-stone-passage.webp
-./server/vlm/test-vlm.sh --frame server/vlm/fixtures/lava-blocked-passage.webp
+bash server/vlm/test-vlm.sh --frame server/vlm/fixtures/clear-stone-passage.webp
+bash server/vlm/test-vlm.sh --frame server/vlm/fixtures/lava-blocked-passage.webp
 ```
 
-To analyze a generated frame, pass `/opt/dlami/nvme/work/smoke_frames/chunk_01.webp`
-to the VLM smoke test.
+To analyze a generated PNG with the VLM smoke test, convert it to WebP first.
