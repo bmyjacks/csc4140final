@@ -16,10 +16,55 @@ its origin to the relay with `--origin`, for example
 `--origin http://127.0.0.1:8081`. Player State still needs its own feed at
 `/player-state` on the viewer's origin.
 
-The viewer uses WebGPU bicubic filtering when enlarging the scene to fit the
-canvas. Add `?upscale=bilinear` (or `&upscale=bilinear` alongside `frames`) to
+## Spaceship window
+
+The viewer loads Three.js 0.183.2 from jsDelivr, so the first load needs
+internet access. No npm install or build step is required. Use `three/webgpu`
+for Three.js classes and `three/tsl` for shaders. Keep all import map entries
+on the same release. The scoped mapping resolves `GLTFLoader`'s internal
+`three` imports to the same WebGPU module as the viewer.
+
+The [pilot view](http://127.0.0.1:8080/) looks out from the center seat.
+Use the [bridge view](http://127.0.0.1:8080/?view=bridge) to see the full
+cockpit and ARC-07 from the model's original viewpoint. Both cameras are fixed.
+
+For a local test, start the viewer above and run this in a second terminal
+with FFmpeg on `PATH`:
+
+```sh
+uv run python -m server.relay --mode time
+```
+
+Look for **LIVE FRAMES**, a moving clock and a stationary cabin. Press WASD
+and compare the keys in the window with **Input debug**. Collapse the debug
+panels for an unobstructed view. **HUD OFFLINE** is expected without a
+Player State feed. Stop the relay to check that the last image stays in the
+window, then restart it to resume playback.
+
+Time mode and LingBot supply the same exterior plane. The viewer fits the
+video to the opening with a centered crop, preserving the source aspect
+ratio. A separate glass mesh adds a slight tint, brighter edges and a
+simulated reflection. The camera stays fixed relative to the cabin.
+
+The viewer uses WebGPU bicubic filtering when enlarging the video.
+Add `?upscale=bilinear` (or `&upscale=bilinear` alongside `frames`) to
 compare it with the original filter. Frame size in **Frame debug** is the
 source resolution.
+
+### Spaceship model
+
+The viewer loads `client/art/spaceship.glb` from `redesign/spaceship-exploration`
+via a relative symlink in `client/src/client/web`. If deploying only the web
+directory, copy the target file to `spaceship.glb` in the deployment output.
+The GLB is about 51 MB and includes its textures.
+
+Keep the model at unit scale, with `WindowGlass` and `WindowFrame` separate.
+The viewer replaces only the glass material and projects the glass outline
+onto the exterior video plane. The surrounding frame and instruments occlude
+the video. See the [model handoff](art/HANDOFF.md) for coordinates and the
+[texture credits](src/client/web/cockpit/maps/SOURCES.md) for asset sources.
+
+## Debug panels
 
 The **Frame debug** panel shows the relay endpoint and latest frame dimensions,
 plus:

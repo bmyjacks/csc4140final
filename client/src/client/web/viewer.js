@@ -1,4 +1,3 @@
-import { createRenderer } from "./renderer.js?v=av1";
 import { createRelayAudio } from "./relay-audio.js?v=2";
 import { createRelaySfx } from "./relay-sfx.js?v=1";
 import { createRelayText } from "./relay-text.js?v=1";
@@ -180,14 +179,18 @@ function readPlayerState(data) {
 }
 
 async function start() {
+  showSceneStatus(false, "Loading spaceship…");
+  const { createRenderer } = await import("./renderer.js?v=ship");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
     document.createElement("wbr"),
     frameStream.pathname,
   );
+  const params = new URLSearchParams(location.search);
   const renderer = await createRenderer(canvas, {
-    bicubic: new URLSearchParams(location.search).get("upscale") !== "bilinear",
+    bicubic: params.get("upscale") !== "bilinear",
+    bridge: params.get("view") === "bridge",
   });
   const feeds = new AbortController();
   let animationFrame;
