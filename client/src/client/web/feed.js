@@ -1,5 +1,4 @@
-// The player state and frame feeds reconnect independently. A header can
-// extend the watchdog, but only useful data should reset the retry delay.
+// A header can extend the watchdog, but only useful data should reset the retry delay.
 export function connectFeed(url, receive, offline, signal, timeout = 5000) {
   let socket;
   let watchdog;

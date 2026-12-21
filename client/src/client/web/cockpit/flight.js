@@ -1,13 +1,14 @@
 import { Vector3 } from "three/webgpu";
+import { bridgeHeading } from "./alice.js";
 import { bindDoors, tickDoors } from "./layout.js";
 import { advance } from "./motion.js";
 
 const rollSpeed = Math.PI / 2;
 const sensitivity = 0.002;
 
-export function bridgePose(camera) {
+export function bridgePose(camera, heading = 0) {
   camera.position.set(0, 1.81, 3.12);
-  camera.rotation.set(0.022, 0, 0);
+  camera.rotation.set(0.022, heading, 0, "YXZ");
 }
 
 export function createFlight(camera, ship) {
@@ -55,7 +56,7 @@ export function createFlight(camera, ship) {
   function reset() {
     keys.clear();
     velocity.set(0, 0, 0);
-    bridgePose(camera);
+    bridgePose(camera, bridgeHeading(camera.aspect));
   }
 
   return { keys, velocity, look, level, reset, tick };
@@ -76,7 +77,7 @@ const controls = new Set([
   "Home",
 ]);
 
-export function bindFlight(canvas, flight, hint, signal) {
+export function bindFlight(canvas, flight, hint, signal, interact) {
   const locked = () => document.pointerLockElement === canvas;
   let dragMode = false;
   const active = () =>
@@ -96,9 +97,12 @@ export function bindFlight(canvas, flight, hint, signal) {
     hint.textContent = `Drag to look. ${help}`;
   };
   hint.textContent = instructions;
+  let dragged = false;
+  canvas.addEventListener("mousedown", () => (dragged = false), { signal });
   canvas.addEventListener(
     "click",
-    async () => {
+    async (event) => {
+      if (!dragged && interact(event, locked())) return;
       if (active()) return;
       canvas.focus({ preventScroll: true });
       try {
@@ -121,6 +125,8 @@ export function bindFlight(canvas, flight, hint, signal) {
   document.addEventListener(
     "mousemove",
     (event) => {
+      if (event.buttons & 1 && (event.movementX || event.movementY))
+        dragged = true;
       if (
         locked() ||
         (active() && event.target === canvas && event.buttons & 1)

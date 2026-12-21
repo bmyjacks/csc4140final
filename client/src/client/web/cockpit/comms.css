@@ -1,0 +1,170 @@
+@font-face {
+  font-family: "Share Tech Mono";
+  src: url("./fonts/share-tech-mono.woff2") format("woff2");
+  font-display: swap;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  pointer-events: auto;
+}
+button:focus-visible {
+  outline: 2px solid #7fe6ff;
+  outline-offset: 4px;
+}
+#interact {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: #061522e6;
+  border: var(--edge);
+  border-radius: 4px;
+  padding: 10px 14px;
+  font: 16px var(--mono);
+}
+#interact:hover {
+  border-color: var(--ice);
+}
+#interact kbd {
+  margin-right: 5px;
+}
+/* The glass is confined to the receiver. The rest of the ship stays lit. */
+#comms {
+  --signal: #73ecff;
+  position: fixed;
+  bottom: max(58px, 8dvh);
+  max-height: calc(100dvh - 74px);
+  overflow: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw, 35em);
+  padding: 0.72em 1.35em 0.68em;
+  font:
+    clamp(17px, min(1.37vw, 2.42dvh), 24px)/1.35 "Share Tech Mono",
+    monospace;
+  text-align: left;
+  color: #f0f9ff;
+  border: 1px solid #8ddbf678;
+  border-radius: 5px;
+  background:
+    linear-gradient(105deg, #12354a70, transparent 55%),
+    linear-gradient(#071a2bd1, #040e1cde);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 12px 32px #00091580,
+    inset 0 0 22px #358dc316;
+}
+#comms::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 1.35em;
+  width: 6.1em;
+  height: 2px;
+  background: var(--signal);
+  box-shadow: 0 0 10px #52dfff9e;
+}
+.channel,
+.controls,
+.wave,
+#steps:not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+.channel {
+  color: var(--signal);
+  font-size: 0.88em;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  gap: 0.6em;
+}
+.wave {
+  gap: 3px;
+  height: 1em;
+}
+.wave i {
+  width: 2px;
+  height: 40%;
+  background: currentColor;
+  box-shadow: 0 0 6px #46ebff85;
+  animation: transmit 0.8s ease-in-out infinite alternate;
+}
+.wave i:nth-child(even) {
+  height: 77%;
+  animation-delay: -0.5s;
+}
+.wave i:nth-child(3n) {
+  height: 100%;
+  animation-delay: -0.25s;
+}
+@keyframes transmit {
+  from {
+    transform: scaleY(0.32);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.carrier {
+  flex: 1;
+  height: 1px;
+  margin-inline: 0.45em;
+  background: #82c9e745;
+}
+.source {
+  color: #a1c7dc;
+  font-size: max(12px, 0.7em);
+  letter-spacing: 0.16em;
+}
+#speech {
+  display: block;
+  margin: 0.45em 0 0.52em;
+  min-height: 2.7em;
+  white-space: pre-line;
+}
+.controls {
+  justify-content: flex-end;
+  gap: 0.65em;
+  font-size: max(14px, 0.72em);
+  color: var(--signal);
+}
+#steps {
+  margin-right: auto;
+  gap: 5px;
+}
+#steps i {
+  height: 3px;
+  width: 1.45em;
+  background: #94d7fa40;
+}
+#steps .lit {
+  background: var(--signal);
+  box-shadow: 0 0 6px #48e4ff66;
+}
+#comms:hover .controls {
+  color: white;
+}
+@media (max-width: 600px), (max-height: 600px) {
+  #comms {
+    bottom: 56px;
+    padding: 0.75em 1em;
+    font-size: 16px;
+  }
+  #steps i {
+    width: 0.8em;
+  }
+  #speech {
+    white-space: normal;
+    text-wrap: pretty;
+  }
+  .carrier {
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave i {
+    animation: none;
+  }
+}

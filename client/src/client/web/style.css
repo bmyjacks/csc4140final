@@ -22,8 +22,8 @@ body {
 
 .debug-panels {
   position: fixed;
-  z-index: 1;
-  inset: auto 12px 12px;
+  z-index: 3;
+  inset: auto var(--inset) 10px;
   display: grid;
   grid-template-columns: minmax(0, 17rem) minmax(0, 21rem);
   justify-content: space-between;
@@ -34,30 +34,67 @@ body {
 
 .debug-panel {
   box-sizing: border-box;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 20px);
   overflow: auto;
   pointer-events: auto;
-  background: #101722;
-  border: 1px solid #445165;
+  background: #081725f5;
+  border: var(--edge);
+  border-radius: 4px;
+}
+
+.debug-panel:not([open]) {
+  background: #051321ce;
+  font: 13px var(--mono);
+  color: #bbd4e6;
+}
+
+/* Leave the shutter and journal accessible while inspecting a feed. */
+body:has(#tools:not([hidden])) .debug-panel[open] {
+  --clearance: 112px;
+  --top-space: 148px;
+}
+body:has(#comms:not([hidden])) .debug-panel[open] {
+  --clearance: min(43dvh, 266px);
+}
+@media (min-width: 581px) {
+  .debug-panel[open] {
+    margin-bottom: var(--clearance, 0px);
+    max-height: max(
+      100px,
+      calc(100dvh - var(--clearance, 0px) - var(--top-space, 24px))
+    );
+  }
+}
+.debug-panel[open] > summary {
+  position: sticky;
+  top: 0;
+  background: #081725;
 }
 
 @media (max-width: 580px) {
   .debug-panels {
-    top: min(148px, 26dvh);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
   }
 
-  #input-debug {
-    width: min(17rem, 100%);
-    max-height: 100%;
-    align-self: start;
+  .debug-panel[open] {
+    grid-column: 1/-1;
+    max-height: min(28dvh, calc(50dvh - 78px));
   }
-
-  #frame-debug {
-    width: min(21rem, 100%);
-    max-height: 45dvh;
-    justify-self: end;
+  .debug-panels:has(> [open]) {
+    top: 12px;
+    bottom: 120px;
+    grid-template-columns: 1fr;
+    align-content: end;
+  }
+  body:has(#comms:not([hidden])) .debug-panels:has(> [open]) {
+    bottom: min(50dvh, 275px);
+  }
+  body:has(#comms:not([hidden])) .debug-panel[open] {
+    max-height: 21dvh;
+  }
+  .debug-panel:not([open]) .debug-summary-value {
+    display: none;
   }
 }
 
@@ -65,6 +102,10 @@ body {
   padding: 10px 12px;
   cursor: pointer;
   font-weight: 600;
+}
+.debug-panel:not([open]) > summary {
+  padding: 7px 10px;
+  font-weight: 400;
 }
 
 .debug-panel :is(summary, input, textarea, button, pre):focus-visible {
@@ -200,11 +241,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-.visually-hidden {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  white-space: nowrap;
+[hidden] {
+  display: none !important;
 }

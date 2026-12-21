@@ -15,8 +15,9 @@ import {
   vec4,
 } from "three/tsl";
 import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js";
-import { bridgePose, createFlight } from "./cockpit/flight.js";
-import { createHud } from "./hud.js";
+import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
+import { bridgePose, createFlight } from "./cockpit/flight.js?v=alice";
+import { compartmentAt } from "./cockpit/layout.js";
 
 const sourceHorizontalFov = 90;
 const cameraFov = 54;
@@ -107,12 +108,30 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   const { ship, bridge, lounge } = await loadCabin(scene);
   const camera = new THREE.PerspectiveCamera(cameraFov, 1, 0.05, 40);
   const fixed = view === "pilot" || view === "bridge";
-  bridgePose(camera);
+  camera.aspect =
+    Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
+  bridgePose(camera, fixed ? 0 : bridgeHeading(camera.aspect));
   if (view === "pilot") {
     camera.position.set(0, 1.96, -2.45);
     camera.lookAt(bridge.getWorldPosition(new THREE.Vector3()));
   }
   const flight = fixed ? null : createFlight(camera, ship);
+  const alice = fixed
+    ? null
+    : bindAlice(ship, camera, matchMedia("(prefers-reduced-motion: reduce)"));
+  function pickAlice(event, locked) {
+    const pointer = new THREE.Vector2();
+    if (!locked) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.set(
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      );
+    }
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(pointer, camera);
+    return alice.hit(ray);
+  }
   const opening = fixed ? projectOpening(camera, bridge) : null;
   const size = opening?.getSize(new THREE.Vector2());
   const minViewHeight =
@@ -120,8 +139,25 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
       ? size.y / 0.74
       : 2 * Math.tan(THREE.MathUtils.degToRad(cameraFov / 2));
   scene.add(camera);
-  const hud = createHud();
-  camera.add(hud.mesh);
+
+  function viewpoint() {
+    const room = compartmentAt(camera.position);
+    if (room !== "Bridge" && room !== "Crew Lounge") return null;
+    // Project the actual pane center so framing works at any roll and aspect.
+    const glass = room === "Bridge" ? bridge : lounge;
+    const center = glass.getWorldPosition(new THREE.Vector3()).project(camera);
+    if (
+      Math.max(Math.abs(center.x), Math.abs(center.y), Math.abs(center.z)) <= 1
+    )
+      return room === "Bridge" ? "Bridge" : "Lounge";
+    // Close to the wide bridge window, the player can aim through one side.
+    if (room === "Bridge") {
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera({ x: 0, y: 0 }, camera);
+      if (ray.intersectObject(bridge, false).length) return "Bridge";
+    }
+    return null;
+  }
 
   const image = new THREE.Texture();
   image.colorSpace = THREE.SRGBColorSpace;
@@ -190,6 +226,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
 
   function draw(dt) {
     flight?.tick(dt);
+    alice?.update(dt, performance.now());
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     const ratio = Math.min(
@@ -209,10 +246,19 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
       : minViewHeight;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewHeight / 2));
     camera.updateProjectionMatrix();
-    const metersPerPixel = viewHeight / height;
-    hud.layout(width, height, metersPerPixel);
     renderer.render(scene, camera);
   }
 
-  return { uploadFrame, setHud: hud.setHud, draw, flight, lost: device.lost };
+  return {
+    uploadFrame,
+    draw,
+    flight,
+    alice,
+    pickAlice,
+    lost: device.lost,
+    viewpoint,
+    get compartment() {
+      return compartmentAt(camera.position);
+    },
+  };
 }

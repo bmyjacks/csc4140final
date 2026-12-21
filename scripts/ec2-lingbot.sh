@@ -15,11 +15,11 @@ sync)
 model)
 	exec bash "$ssh_gpu" -t -- "cd '$remote_dir' && exec env PATH=$venv/bin:\$PATH bash server/lingbot/launch.sh"
 	;;
-relay)
-	exec bash "$ssh_gpu" -t -- "cd '$remote_dir' && exec '$venv/bin/python' -m server.relay --mode lingbot"
+relay | "relay --scene pelagos" | "relay --scene lumen-shoal" | "relay --scene ember-rift")
+	exec bash "$ssh_gpu" -t -- "cd '$remote_dir' && exec '$venv/bin/python' -m server.relay --mode lingbot ${*:2}"
 	;;
 *)
-	printf 'Usage: %s {sync|model|relay}\n' "$0" >&2
+	printf 'Usage: bash %s {sync|model|relay [--scene pelagos|lumen-shoal|ember-rift]}\n' "$0" >&2
 	exit 2
 	;;
 esac

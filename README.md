@@ -95,6 +95,9 @@ use the environments set up by their existing launch instructions.
 
 Start the [browser viewer](client/README.md) and open
 <http://127.0.0.1:8080>. It shows **DISCONNECTED** while the relay is down.
+Click through Alice-01’s [photo survey briefing](client/README.md#photo-survey)
+or press Enter. **F** saves a photograph and **J** opens the journal.
+Use <http://127.0.0.1:8080/?debug> to start with both debug panels open.
 Choose the World Source when starting the relay with `--mode time` or
 `--mode lingbot`. Both use the same viewer and [AV1 protocol](client/README.md#browser-facing-protocol).
 Update the relay, viewer, and probe together: `av1-v2` replaces the earlier
@@ -179,9 +182,24 @@ and run the relay in LingBot mode:
 uv run python -m server.relay --mode lingbot
 ```
 
-The relay and smoke test start from the [forest shrine](server/lingbot/forest-shrine.png)
-and its matching autumn prompt. To change the scene, pass `--seed path/to/image.png`
-and `--prompt "Your scene description"` to either command.
+The LingBot relay and smoke test use the same starting scenes. Choose one
+at startup with `--scene`. The photo survey can advance through multiple
+sectors while the same exterior stream continues.
+
+| `--scene`           | Starting image and prompt                                                      |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `pelagos` (default) | [Blue planet](server/lingbot/blue.webp) and distant stars, slow orbital motion |
+| `lumen-shoal`       | [Luminous jellyfish](server/lingbot/bloom.webp) among purple nebulae           |
+| `ember-rift`        | [Red emission nebulae](server/lingbot/red.webp) and interstellar dust          |
+
+```sh
+uv run python -m server.relay --mode lingbot --scene lumen-shoal
+```
+
+`--seed` and `--prompt` independently override the selected scene's image
+and description. For example, to test the original forest image, pass
+`--seed server/lingbot/forest-shrine.png --prompt "A quiet forest shrine in autumn"`.
+The dummy source sends synthetic frames regardless of scene.
 
 The relay listens on EC2 loopback. LingBot mode starts generation when a
 client connects to `/frames` and runs scripted camera actions until disconnect.

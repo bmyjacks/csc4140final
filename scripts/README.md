@@ -42,6 +42,10 @@ bash scripts/ec2-lingbot.sh relay
 bash scripts/ec2-client.sh
 ```
 
+The relay starts with Pelagos. To choose another [starting scene](../README.md#run-the-same-relay-on-ec2),
+use `bash scripts/ec2-lingbot.sh relay --scene lumen-shoal` or
+`bash scripts/ec2-lingbot.sh relay --scene ember-rift` for the relay command.
+
 Open [the spaceship](http://127.0.0.1:8080/) in one tab. Connecting starts
 generation. **Frame debug → World source** should read **LingBot**. The
 ship renders locally while the relay streams AV1 through port `8765`.

@@ -8,6 +8,9 @@ The player sees the outside world through glass windows in the spaceship cabin.
 The source of the scene visible through all spaceship Windows. LingBot supplies a generated world and Time supplies a moving test scene with a clock; the cabin and HUD are independent of the chosen source.
 _Avoid_: Cabin mode
 
+**Starting Scene**:
+The initial setting for a LingBot journey. It can share a name with a Sector, but the journey continues as the Photo Survey moves between Sectors.
+
 **Scene Frame**:
 One image from the World Source at a moment in time.
 
@@ -27,7 +30,7 @@ The player's continued motion relative to the spaceship after Thrust stops. A co
 The gradual reduction of the player's speed relative to the spaceship, regardless of which way the player faces.
 
 **Bridge Viewpoint**:
-The starting Cabin Viewpoint behind the pilot seat, facing the bridge Window. It is also the return point when the player resets their position.
+The starting Cabin Viewpoint behind the pilot seat, facing the bridge Window with Alice-01 in view. It is also the return point when the player resets their position.
 
 **Window**:
 A glass-covered opening in the cabin through which the player sees the outside world.
@@ -42,15 +45,20 @@ The range of directions covered by a Scene Frame. A sightline through a Window c
 **Camera Action**:
 A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
+**Alice-01**:
+The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
+
+**Photo Survey**:
+A mission introduced by Alice-01 in which the player aims to save at least one photograph through either Window during each Sector. Missing a photograph does not stop the survey.
+
+**Sector**:
+One numbered visit to Pelagos, Lumen Shoal or Ember Rift in the repeating Photo Survey route. The name identifies the visit independently of what appears in the Exterior View.
+
+**Exploration Journal**:
+The player's collection of saved survey photographs across flights. Each photograph belongs to the Sector and viewpoint at the moment of capture.
+
 **Heads-Up Display (HUD)**:
-The overlay that shows the player's HP, Stamina, and Player Level over the scene.
-
-**Player State**:
-The reported HP, Stamina, and Player Level of the player character. It is independent of what appears in a Scene Frame.
-
-**Player Level**:
-The player character's progression level.
-_Avoid_: Stage
+The overlay that shows the current Sector, photo objective, countdown, compartment and Exterior View status during the Photo Survey.
 
 **SFX Prompt**:
 A text description of the sound the SFX model should generate.

@@ -6,7 +6,6 @@ import logging
 import subprocess
 from functools import partial
 from http import HTTPStatus
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from websockets.asyncio.client import connect
@@ -20,8 +19,6 @@ from server.lingbot.protocol import (
     FPS,
     FRAME_BYTES,
     FRAMES_PER_REQUEST,
-    PROMPT,
-    SEED,
     SIZE,
     WS_URL,
     camera_event,
@@ -29,6 +26,7 @@ from server.lingbot.protocol import (
     init_message,
     split_rgb_batch,
 )
+from server.lingbot.scenes import add_scene_arguments, starting_scene
 
 from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_header
 from .clock import stream_clock
@@ -184,8 +182,7 @@ def main():
         help="Allow an additional viewer origin",
     )
     parser.add_argument("--ws-url", default=WS_URL)
-    parser.add_argument("--seed", type=Path, default=SEED)
-    parser.add_argument("--prompt", default=PROMPT)
+    add_scene_arguments(parser)
     parser.add_argument("--size", choices=[SIZE], default=SIZE)
     parser.add_argument(
         "--chunks", type=int, help="Stop after this many LingBot chunks"
@@ -194,6 +191,8 @@ def main():
         "--sfx-url", help="Enable SFX in time mode with this HTTP endpoint"
     )
     args = parser.parse_args()
+    if args.scene and args.mode != "lingbot":
+        parser.error("--scene requires LingBot mode")
     try:
         encoders = subprocess.check_output(
             ["ffmpeg", "-hide_banner", "-encoders"], text=True, timeout=5
@@ -207,11 +206,12 @@ def main():
             parser.error("--sfx-url requires time mode")
         if args.chunks is not None and args.chunks < 1:
             parser.error("--chunks must be at least 1")
+        path, prompt = starting_scene(args)
         try:
-            seed = args.seed.read_bytes()
+            seed = path.read_bytes()
         except OSError as exc:
             parser.error(f"Could not read seed image: {exc}")
-        request = init_message(seed, args.prompt, args.chunks)
+        request = init_message(seed, prompt, args.chunks)
         handler = lingbot_handler(args.ws_url, request, args.chunks)
         source = f"LingBot at {args.ws_url}, AV1"
     else:

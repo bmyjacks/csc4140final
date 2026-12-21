@@ -1,0 +1,257 @@
+body {
+  --ice: #86eaff;
+  --glass: linear-gradient(120deg, #0a2234db, #04111edb);
+  --edge: 1px solid #9cdff952;
+  --mono: "Share Tech Mono", monospace;
+  --inset: clamp(10px, 2vw, 28px);
+}
+#tools,
+#hints,
+#toast {
+  font: 16px var(--mono);
+}
+aside,
+#tools,
+#toast {
+  position: fixed;
+  pointer-events: none;
+}
+aside {
+  inset: 0;
+  background: linear-gradient(
+    #00102188,
+    transparent 18%,
+    transparent 83%,
+    #0010217a
+  );
+}
+header,
+#tools,
+#hints,
+#tools button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--inset);
+}
+.telemetry,
+#tools,
+#hints,
+#toast,
+#boot {
+  border: var(--edge);
+  background: var(--glass);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px #020d1c44;
+  backdrop-filter: blur(8px);
+}
+.telemetry {
+  padding: 11px 17px;
+  display: grid;
+  gap: 4px;
+  font: 15px var(--mono);
+}
+.telemetry small {
+  color: var(--ice);
+  font-size: 13px;
+  letter-spacing: 0.15em;
+}
+.telemetry strong {
+  font-weight: 400;
+  font-size: 23px;
+}
+#location {
+  border-left: 3px solid var(--ice);
+  min-width: 155px;
+}
+#quota,
+#sky {
+  font: 14px var(--mono);
+  color: #bfd6e6;
+}
+#quota.done,
+#sky[data-live="true"] {
+  color: #90fbd2;
+}
+#station {
+  text-align: right;
+}
+#zone {
+  font: 15px var(--mono);
+}
+#timer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  min-width: 146px;
+  gap: 1px;
+}
+#clock {
+  font-size: 34px;
+  letter-spacing: 0.065em;
+  line-height: 1.16;
+}
+#track {
+  margin-top: 4px;
+  height: 3px;
+  background: #bde2ff30;
+}
+#track div {
+  height: 100%;
+  background: var(--ice);
+  box-shadow: 0 0 8px var(--ice);
+  transform-origin: left;
+}
+#timer.urgent {
+  --ice: #ffb971;
+  color: var(--ice);
+}
+#hints,
+#tools {
+  position: fixed;
+  bottom: 56px;
+}
+#hints {
+  left: var(--inset);
+  padding: 12px 15px;
+}
+#tools {
+  right: var(--inset);
+  gap: 0;
+  padding: 0;
+  z-index: 2;
+}
+#tools button {
+  gap: 8px;
+  padding: 14px 18px;
+  border: none;
+  background: transparent;
+  white-space: nowrap;
+}
+#tools button + button {
+  border-left: var(--edge);
+}
+#tools svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: var(--ice);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  margin-right: 4px;
+}
+kbd {
+  border: 1px solid #9bdef584;
+  background: #4690b124;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font: 16px var(--mono);
+  color: var(--ice);
+}
+#tools button:enabled:hover {
+  background: #5cd6ff22;
+  color: var(--ice);
+}
+#tools button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+#boot,
+#toast {
+  position: fixed;
+  left: 50%;
+  top: max(126px, 19dvh);
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  color: #e3fbff;
+  width: max-content;
+  max-width: 78vw;
+  text-align: center;
+}
+#boot {
+  top: 40%;
+  font: 16px var(--mono);
+}
+body:has(#tools:not([hidden])) #comms {
+  bottom: 124px;
+}
+@media (max-width: 780px) {
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+  }
+  .telemetry {
+    padding: 8px;
+  }
+  .telemetry strong {
+    font-size: 16px;
+  }
+  .telemetry small {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+  #location,
+  #timer {
+    min-width: 0;
+  }
+  #station {
+    justify-self: end;
+    min-width: 0;
+  }
+  #zone,
+  #hints,
+  #hints kbd {
+    font-size: 13px;
+  }
+  #timer {
+    position: static;
+    transform: none;
+  }
+  #clock {
+    font-size: 23px;
+  }
+  #quota,
+  #sky {
+    font-size: 12px;
+  }
+  #tools button {
+    padding: 11px 9px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  #tools svg {
+    display: none;
+  }
+  #hints {
+    gap: 5px;
+    padding: 6px;
+  }
+}
+@media (max-width: 480px) {
+  #hints {
+    display: none;
+  }
+  #tools {
+    right: 50%;
+    transform: translateX(50%);
+  }
+  #location,
+  #station {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-height: 430px) {
+  #toast {
+    top: 33%;
+  }
+  body:has(#tools:not([hidden])) #comms {
+    bottom: 56px;
+    z-index: 2;
+  }
+}

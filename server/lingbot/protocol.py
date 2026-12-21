@@ -1,18 +1,8 @@
 """Raw RGB generation messages shared by the LingBot relay and smoke test."""
 
-from pathlib import Path
-
 import msgspec.msgpack
 
 WS_URL = "ws://127.0.0.1:30000/v1/realtime_video/generate"
-SEED = Path(__file__).with_name("forest-shrine.png")
-PROMPT = (
-    "First-person exploration of a quiet Japanese forest shrine in autumn. "
-    "A broad stone path passes under vermilion torii gates toward a sunlit "
-    "cedar grove. Glowing stone lanterns line the path among green ferns. "
-    "Orange maple leaves drift gently through the morning mist. "
-    "Painterly game environment, smooth eye-level camera motion, no people."
-)
 SIZE = "832x480"
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
 FRAME_BYTES = WIDTH * HEIGHT * 3

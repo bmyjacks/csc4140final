@@ -1,4 +1,3 @@
-import { connectFeed } from "./feed.js";
 import { connectFrames } from "./frame-feed.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
 import { createRelaySfx } from "./relay-sfx.js?v=2";
@@ -17,8 +16,7 @@ const frameAge = document.querySelector("#frame-age");
 const frameDetail = document.querySelector("#frame-detail");
 const localKeys = document.querySelector("#local-keys");
 const inputRelayStatus = document.querySelector("#input-relay-status");
-const hudStatus = document.querySelector("#hud-status");
-const accessibleState = document.querySelector("#player-state");
+const boot = document.querySelector("#boot");
 const relayAudio = createRelayAudio(document.querySelector("#relay-audio"));
 const relaySfx = createRelaySfx(
   document.querySelector("#relay-sfx"),
@@ -41,7 +39,8 @@ const relayKeys = {
 function recordKey(event) {
   if (
     event.target instanceof HTMLTextAreaElement ||
-    event.target instanceof HTMLInputElement
+    event.target instanceof HTMLInputElement ||
+    event.target.closest?.("dialog")
   )
     return;
   if (event.repeat || event.isComposing) return;
@@ -89,23 +88,6 @@ function framesURL() {
   return socketURL("/frames");
 }
 
-function readPlayerState(data) {
-  if (typeof data !== "string" || data.length > 4096) return null;
-  let state;
-  try {
-    state = JSON.parse(data);
-  } catch {
-    return null;
-  }
-  if (!state || typeof state !== "object") return null;
-  const { hp, maxHp, stamina, maxStamina, playerLevel } = state;
-  if (![hp, maxHp, stamina, maxStamina].every(Number.isFinite)) return null;
-  if (maxHp <= 0 || hp < 0 || hp > maxHp) return null;
-  if (maxStamina <= 0 || stamina < 0 || stamina > maxStamina) return null;
-  if (!Number.isSafeInteger(playerLevel) || playerLevel < 1) return null;
-  return { hp, maxHp, stamina, maxStamina, playerLevel };
-}
-
 function flightStats(velocity) {
   const panel = document.querySelector("#input-debug");
   const speed = document.querySelector("#flight-speed");
@@ -129,30 +111,31 @@ function flightStats(velocity) {
 
 async function start() {
   showSceneStatus("PENDING", "Loading spaceship…");
-  const { createRenderer } = await import("./renderer.js?v=lounge");
+  const params = new URLSearchParams(location.search);
+  for (const panel of document.querySelectorAll(".debug-panel"))
+    panel.open = params.has("debug");
+  const { createRenderer } = await import("./renderer.js?v=alice");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
     document.createElement("wbr"),
     frameStream.pathname,
   );
-  const params = new URLSearchParams(location.search);
   const renderer = await createRenderer(canvas, {
     bicubic: params.get("upscale") !== "bilinear",
     view: params.get("view"),
   });
   const feeds = new AbortController();
-  let updateFlightStats;
+  let updateFlightStats, hud;
   if (renderer.flight) {
-    const { bindFlight } = await import("./cockpit/flight.js");
-    const hint = document.querySelector("#flight-hint");
-    hint.hidden = false;
-    bindFlight(canvas, renderer.flight, hint, feeds.signal);
+    const { createHud } = await import("./hud.js?v=alice");
+    document.querySelector("#flight-hint").hidden = false;
+    hud = createHud(canvas, renderer, feeds.signal);
     updateFlightStats = flightStats(renderer.flight.velocity);
   }
+  boot.hidden = true;
   let animationFrame;
   let previousDraw;
-  let state = null;
   let uploadedFrame;
   let lastDrawnAt;
   let drawnFrames = 0;
@@ -183,6 +166,7 @@ async function start() {
       const dt = previousDraw === undefined ? 0 : (now - previousDraw) / 1000;
       previousDraw = now;
       renderer.draw(dt);
+      hud?.update();
       updateFlightStats?.(now);
       if (renderer.flight) scheduleDraw();
       if (!uploadedFrame) return;
@@ -195,23 +179,6 @@ async function start() {
         frameSize.textContent = dimensions;
       drawnFrames++;
     });
-  }
-
-  function updateHud(nextState, status) {
-    state = nextState;
-    const message = {
-      waiting: "Waiting for HUD",
-      live: "HUD online",
-      offline: "HUD offline",
-    }[status];
-    if (hudStatus.textContent !== message) hudStatus.textContent = message;
-    if (state) {
-      accessibleState.textContent =
-        `HP ${state.hp} of ${state.maxHp}. ` +
-        `Stamina ${state.stamina} of ${state.maxStamina}. Player Level ${state.playerLevel}.`;
-    }
-    renderer.setHud(state, status);
-    scheduleDraw();
   }
 
   function presentFrame(frame, receivedAt) {
@@ -236,26 +203,12 @@ async function start() {
     clearInterval(statsTimer);
     frameFps.textContent = "0.0";
     frameBitrate.textContent = "0.0 Kbps";
-    showSceneStatus(
-      "DISCONNECTED",
-      "WebGPU device lost. Reload the page to reconnect.",
-    );
+    fail("WebGPU device lost. Reload the page to reconnect.");
   });
 
-  updateHud(null, "waiting");
-  connectFeed(
-    socketURL("/player-state"),
-    (data, active, healthy) => {
-      const snapshot = readPlayerState(data);
-      if (!snapshot || !active()) return;
-      healthy();
-      updateHud(snapshot, "live");
-    },
-    () => updateHud(state, "offline"),
-    feeds.signal,
-  );
-
+  scheduleDraw();
   showSceneStatus("PENDING", "Waiting for relay frames…");
+  hud?.setStatus("PENDING");
   await connectFrames(frameStream, {
     signal: feeds.signal,
     channels: {
@@ -274,6 +227,7 @@ async function start() {
     },
     onStatus(status, detail) {
       showSceneStatus(status, detail);
+      hud?.setStatus(status);
       if (status !== "DISCONNECTED") return;
       inputRelayStatus.textContent = "Unavailable";
       drawnFrames = 0;
@@ -284,6 +238,12 @@ async function start() {
   });
 }
 
+function fail(message) {
+  boot.hidden = false;
+  boot.textContent = message;
+  showSceneStatus("DISCONNECTED", message);
+}
+
 window.addEventListener("keydown", recordKey);
 updateLocalClock();
-start().catch((error) => showSceneStatus("DISCONNECTED", error.message));
+start().catch((error) => fail(error.message));

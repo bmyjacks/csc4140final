@@ -13,8 +13,58 @@ is offline. The viewer retries automatically and defaults to
 when hosted. Use `?frames=ws://127.0.0.1:8767/frames` to select another endpoint,
 such as the SFX test relay. If you change the viewer's HTTP port, pass
 its origin to the relay with `--origin`, for example
-`--origin http://127.0.0.1:8081`. Player State still needs its own feed at
-`/player-state` on the viewer's origin.
+`--origin http://127.0.0.1:8081`.
+
+## Photo survey
+
+Click Alice-01’s panel or the scene, or press **Enter**, to advance the five
+transmissions. **Begin survey** unlocks zero-gravity flight. The HUD shows
+your current compartment, the exterior feed status, the sector and its
+photo objective. Press **H** to hide or show the HUD. The photo and journal
+buttons and debug panels remain accessible.
+
+After the briefing, face Alice-01 on the bridge within 3.35 m, including
+vertical distance. Press **Enter**, click her prompt or click the robot
+for a short reminder. With the mouse locked, aim at her with the center of
+the view. You can keep flying. Timed announcements take priority. Alice
+tracks your position and gestures during transmissions. The system’s
+reduced-motion setting keeps her gaze while suppressing idle motion,
+blinking, speaking gestures and light pulses.
+
+Each sector lasts 90 active seconds. Pelagos, Lumen Shoal and Ember Rift
+repeat in order. The names label local survey visits; the exterior stream
+continues uninterrupted across sector changes. The countdown runs while
+the tab is visible and the feed is **STREAMING**, including while you read
+the journal. **PENDING** and **DISCONNECTED** put it on hold. LingBot’s
+[starting scene](../README.md#run-the-same-relay-on-ec2) is chosen at relay
+startup and can differ from the sector on the HUD.
+
+Aim to save at least one photo per visit. Alice reminds you at 15 seconds
+if you still need a photo and announces the next sector at 5 seconds.
+The survey continues even if you miss a shot. Each visit starts at zero,
+including return visits to the same sector.
+
+### Exploration Journal
+
+Face the bridge window or frame the center of the lounge porthole while
+the feed is live. Press **F** or click **Take photo**. The full-resolution
+WebP includes the cabin and exterior. All overlays are excluded. Up to four
+shots can be saving at once. A photo counts toward its original sector
+only once the browser finishes saving it.
+
+Press **J** to open or close the latest journal spread. Use the arrow keys
+or **Previous** and **Next** to turn pages. Click a photograph to enlarge
+it, then **Save image** to download it. **Esc** closes the enlarged view
+or the journal. Click the scene again to resume mouse control.
+
+Photos and metadata stay in this browser’s IndexedDB (`alice.exploration`,
+store `photos`). Reloading starts a fresh survey and keeps the journal on
+the same origin, including the port. Clearing site data removes the photos.
+The viewer does not upload them.
+
+The survey UI and journal are adapted from `redesign/spaceship-exploration`
+(`152ea3b`). Share Tech Mono Latin comes from `@fontsource/share-tech-mono`
+5.3.1 under the [SIL Open Font License](src/client/web/cockpit/fonts/OFL.txt).
 
 ## Spaceship windows
 
@@ -35,7 +85,7 @@ on the same release. The scoped mapping resolves `GLTFLoader`'s internal
 
 ### Free exploration
 
-Open the [viewer](http://127.0.0.1:8080/) and click the scene to capture
+After the briefing, click the scene to capture
 the mouse. In browsers that deny pointer lock, click to focus and drag with
 the left mouse button to look around. Press Escape to release the controls.
 
@@ -56,10 +106,11 @@ velocity. Hold the opposite direction to slow down and reverse, or hold
 X to brake at 6.4 m/s². From full speed, allow 0.5 seconds and 0.8 m to stop.
 
 **Input debug** shows speed and velocity in ship coordinates, in m/s.
-Positive X points right from the initial bridge view, positive Y points up
+Positive X points toward the ship’s right side, positive Y points up
 and negative Z points toward the window.
 
-Start behind the pilot seat. Turn around to find the automatic bridge
+Start behind the pilot seat. On narrow screens, the initial view and
+**Home** turn slightly toward Alice-01. Turn around to find the automatic bridge
 hatch, then follow the corridor to the facing lounge and equipment room
 hatches. Turn left into the crew lounge to see the round porthole above
 the sofa. A 0.32 m sphere slides against simplified walls and furniture.
@@ -68,7 +119,7 @@ Small details and decorations have no individual colliders.
 
 For fixed-camera checks, use the [pilot seat](http://127.0.0.1:8080/?view=pilot)
 or [bridge](http://127.0.0.1:8080/?view=bridge). Both fit a centered crop of
-the source to the window and disable flight controls.
+the source to the window and skip flight controls and the photo survey.
 
 ### Time-mode test
 
@@ -79,13 +130,13 @@ with FFmpeg on `PATH`:
 uv run python -m server.relay --mode time
 ```
 
-Look for **STREAMING** and a moving clock. Fly into the lounge and approach
+Finish the briefing. Look for **STREAMING** and a moving clock. Press **F**
+on the bridge, then fly into the lounge and approach
 the porthole at about 2 m above the deck. The clock should still be advancing
 and readable left to right. Press WASD and compare the keys in the window
-with **Input debug**. Collapse the debug
-panels for an unobstructed view. **HUD OFFLINE** is expected without a
-Player State feed. Stop the relay and check that flight continues with
-the last image in the window. Restart the relay to resume playback.
+with **Input debug**. Take a lounge photo and check both entries with **J**.
+Stop the relay and check that flight continues with the last image in the
+window while the countdown pauses. Restart the relay to resume playback.
 
 ### Exterior projection
 
@@ -122,6 +173,9 @@ still fit the crop to the original bridge opening. See the
 
 ## Debug panels
 
+The two panels start collapsed. Click a heading to expand it, or open
+[the debug view](http://127.0.0.1:8080/?debug) to expand both at startup.
+
 The **Frame debug** panel shows the relay endpoint and latest frame dimensions,
 plus:
 
@@ -142,12 +196,10 @@ plus:
 For same-origin WebSocket routes, the browser uses `ws:` for HTTP and `wss:`
 for HTTPS.
 
-| Route           | Message                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/frames`       | Both modes send ordered AV1 chunks. Clock mode can interleave test audio packets and SFX clips. Binary messages can be up to 8 MiB.                 |
-| `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
-
 ### Frame feed
+
+Both modes send ordered AV1 chunks on `/frames`. Time can interleave test
+audio packets and SFX clips. Binary messages can be up to 8 MiB.
 
 Update the viewer, relay, and probe together. The `av1-v2` protocol replaces
 the source-specific handshakes and feature query parameters. The first
@@ -236,14 +288,3 @@ text of at most 1,000 Unicode code points. A success is one binary message:
 tag byte `3`, the request ID as a little-endian unsigned 32-bit integer,
 then the complete Ogg Opus clip (up to 128 KiB). Invalid, busy, and failed
 requests return a `sfx-error` JSON object with the request `id` and a `message`.
-
-### Player State
-
-```json
-{ "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }
-```
-
-HP and Stamina are finite numbers between zero and their respective positive
-maxima. Player Level is a positive integer. The independent Player State feed
-retries after five seconds of silence. Before the first valid snapshot, the
-HUD shows placeholders.

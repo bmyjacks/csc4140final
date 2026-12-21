@@ -3,9 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LingBot World Viewer</title>
+    <title>Stellar Survey · Alice-01</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css?v=sfx" />
+    <link
+      rel="preload"
+      href="/cockpit/fonts/share-tech-mono.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/style.css?v=survey" />
+    <link rel="stylesheet" href="/cockpit/comms.css?v=alice" />
+    <link rel="stylesheet" href="/cockpit/flight.css" />
+    <link rel="stylesheet" href="/journal/book.css" />
     <script type="importmap">
       {
         "imports": {
@@ -20,7 +30,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=av1-v2"></script>
+    <script type="module" src="/viewer.js?v=alice"></script>
   </head>
   <body>
     <main>
@@ -30,8 +40,115 @@
         aria-label="Game scene"
         aria-describedby="flight-hint"
       ></canvas>
+      <p id="boot" role="status">Loading spaceship…</p>
+      <aside id="survey" aria-label="Photo survey" hidden>
+        <header>
+          <div class="telemetry" id="location">
+            <small id="sector"></small>
+            <strong id="world"></strong>
+            <span id="quota"></span>
+          </div>
+          <div class="telemetry" id="timer">
+            <small id="phase"></small>
+            <strong id="clock" role="timer"></strong>
+            <div id="track"><div></div></div>
+          </div>
+          <div class="telemetry" id="station">
+            <small>ZERO GRAVITY</small>
+            <span id="zone"></span>
+            <span id="sky"></span>
+          </div>
+        </header>
+        <button id="interact" aria-keyshortcuts="Enter" hidden>
+          <kbd>Enter</kbd> Alice-01
+        </button>
+        <div id="hints"><kbd>WASD</kbd> Thrust <kbd>X</kbd> Brake</div>
+      </aside>
+      <nav id="tools" aria-label="Survey controls" hidden>
+        <button id="shutter" disabled aria-keyshortcuts="F">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19H2V7.5a1 1 0 0 1 1-1Z"
+            />
+            <circle cx="12" cy="12.5" r="4" />
+          </svg>
+          <kbd>F</kbd>Take photo
+        </button>
+        <button id="open-journal" aria-keyshortcuts="J">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+          </svg>
+          <kbd>J</kbd>Journal
+        </button>
+      </nav>
+      <div role="status" id="toast" hidden></div>
+      <button id="comms" aria-describedby="speech" hidden>
+        <span class="channel">
+          <span class="wave" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </span>
+          Alice-01
+          <span class="carrier"></span>
+          <span class="source">Ship Comms</span>
+          <svg width="17" height="14" viewBox="0 0 17 14" aria-hidden="true">
+            <path
+              d="M1 14v-4m5 4V7m5 7V4m5 10V0"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+          </svg>
+        </span>
+        <span
+          id="speech"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        ></span>
+        <span class="controls">
+          <span id="steps" aria-hidden="true"></span>
+          <span id="advance"></span>
+          <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+            <path
+              d="m1 1 6 6-6 6m7-12 6 6-6 6"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            />
+          </svg>
+        </span>
+      </button>
+      <dialog id="journal" aria-labelledby="journal-title" autofocus>
+        <div class="book-bar">
+          <svg class="book-mark" viewBox="0 0 50 28" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M0 28 17 0h13L13 28zm20 0L37 0h13L33 28z"
+            />
+          </svg>
+          <h1 id="journal-title">Exploration Journal</h1>
+          <span id="photo-count"></span>
+          <span id="book-clock"></span>
+          <button id="close" aria-label="Close journal">
+            <kbd>Esc</kbd> Close
+          </button>
+        </div>
+        <section id="spread" aria-label="Photographs"></section>
+        <div class="book-nav">
+          <button id="prev" aria-keyshortcuts="ArrowLeft">← Previous</button>
+          <span id="page-status" role="status"></span>
+          <button id="next" aria-keyshortcuts="ArrowRight">Next →</button>
+        </div>
+        <p id="book-error" role="alert" hidden></p>
+      </dialog>
+      <dialog id="enlarged" aria-label="Full photograph">
+        <img alt="" />
+        <div>
+          <span></span><a download>Save image</a>
+          <button>Back <kbd>Esc</kbd></button>
+        </div>
+      </dialog>
       <div class="debug-panels">
-        <details id="input-debug" class="debug-panel" open>
+        <details id="input-debug" class="debug-panel">
           <summary>
             Input debug
             <span id="local-keys" class="debug-summary-value" aria-live="polite"
@@ -83,7 +200,7 @@
             </form>
           </details>
         </details>
-        <details id="frame-debug" class="debug-panel" open>
+        <details id="frame-debug" class="debug-panel">
           <summary>
             Frame debug
             <span id="frame-status" class="debug-summary-value" role="status"
@@ -123,10 +240,6 @@
           </details>
         </details>
       </div>
-      <section class="visually-hidden" aria-label="Player HUD">
-        <p id="hud-status" role="status">Waiting for HUD</p>
-        <p id="player-state">Waiting for Player State</p>
-      </section>
     </main>
   </body>
 </html>

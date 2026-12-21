@@ -1,6 +1,14 @@
 // Ship coordinates in meters, Y up. The GLB batches furniture by material,
 // so use the dimensions from the exploration branch's flight and deck plans.
 export const radius = 0.32;
+
+export function compartmentAt({ x, z }) {
+  if (z < 5.81) return "Bridge";
+  if (x > 2.44) return "Crew Lounge";
+  if (x < -2.44) return "Equipment Room";
+  return "Central Passage";
+}
+
 const obstacles = [];
 function block(x, z, width, depth, top = 5.2, bottom = 0, yaw = 0) {
   obstacles.push({

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Smoke-test LingBot World 2.0 video generation over WebSocket."""
 
 import argparse
@@ -11,8 +10,6 @@ from PIL import Image
 from protocol import (
     BATCH_TYPES,
     HEIGHT,
-    PROMPT,
-    SEED,
     SIZE,
     WIDTH,
     WS_URL,
@@ -21,13 +18,13 @@ from protocol import (
     init_message,
     split_rgb_batch,
 )
+from scenes import add_scene_arguments, starting_scene
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ws-url", default=WS_URL)
-    parser.add_argument("--seed", type=Path, default=SEED)
-    parser.add_argument("--prompt", default=PROMPT)
+    add_scene_arguments(parser)
     parser.add_argument("--chunks", type=int, default=1)
     parser.add_argument("--size", choices=[SIZE], default=SIZE)
     parser.add_argument(
@@ -37,8 +34,9 @@ def main() -> None:
 
     if args.chunks < 1:
         parser.error("--chunks must be at least 1")
-    if not args.seed.exists():
-        sys.exit(f"Seed image not found: {args.seed}")
+    seed, prompt = starting_scene(args)
+    if not seed.is_file():
+        sys.exit(f"Seed image not found: {seed}")
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     ws = websocket.create_connection(args.ws_url, timeout=300)
@@ -47,7 +45,7 @@ def main() -> None:
 
     t0 = time.perf_counter()
     try:
-        ws.send_binary(init_message(args.seed.read_bytes(), args.prompt, args.chunks))
+        ws.send_binary(init_message(seed.read_bytes(), prompt, args.chunks))
         for i in range(1, args.chunks + 1):
             n_frames = 0
 
