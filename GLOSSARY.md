@@ -12,14 +12,26 @@ _Avoid_: Cabin mode
 One image from the World Source at a moment in time.
 
 **Cabin Viewpoint**:
-The position and direction from which the player looks out of the spaceship. A fixed Cabin Viewpoint stays still relative to the cabin even as the outside world moves.
+The player's position and orientation relative to the spaceship, including roll. Moving the Cabin Viewpoint changes the view through the Window without moving the viewpoint in the outside world.
+
+**Cabin Movement**:
+The player's free movement inside the spaceship in zero gravity. Forward, right and up follow the player's orientation, even when the player is upside down.
+
+**Bridge Viewpoint**:
+The starting Cabin Viewpoint behind the pilot seat, facing the Window. It is also the return point when the player resets their position.
 
 **Window**:
 The glass-covered opening in the cabin through which the player sees the outside world.
 _Avoid_: Screen, monitor
 
+**Exterior View**:
+The part of the outside world visible through the Window from the current Cabin Viewpoint. The world is treated as distant, so the same direction relative to the ship always shows the same point in a given Scene Frame.
+
+**Source Field of View**:
+The range of directions covered by a Scene Frame. A sightline through the Window can fall outside this range.
+
 **Camera Action**:
-A movement through the outside world that guides how the scene develops. A scripted Camera Action follows a preset sequence rather than live player input.
+A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
 **Heads-Up Display (HUD)**:
 The overlay that shows the player's HP, Stamina, and Player Level over the scene.

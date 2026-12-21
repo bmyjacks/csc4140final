@@ -24,9 +24,37 @@ for Three.js classes and `three/tsl` for shaders. Keep all import map entries
 on the same release. The scoped mapping resolves `GLTFLoader`'s internal
 `three` imports to the same WebGPU module as the viewer.
 
-The [pilot view](http://127.0.0.1:8080/) looks out from the center seat.
-Use the [bridge view](http://127.0.0.1:8080/?view=bridge) to see the full
-cockpit and ARC-07 from the model's original viewpoint. Both cameras are fixed.
+### Free exploration
+
+Open the [viewer](http://127.0.0.1:8080/) and click the scene to capture
+the mouse. In browsers that deny pointer lock, click to focus and drag with
+the left mouse button to look around. Press Escape to release the controls.
+
+| Control       | Action                                                |
+| ------------- | ----------------------------------------------------- |
+| W / S, A / D  | Move forward / backward, strafe left / right          |
+| Space / Shift | Move up / down relative to the player                 |
+| Mouse         | Yaw and pitch without a vertical limit                |
+| Q / E         | Roll left / right                                     |
+| Hold X        | Brake while movement keys are held                    |
+| R             | Level the camera while keeping its horizontal heading |
+| Home          | Return to the starting bridge pose                    |
+
+Movement follows the camera even when upside down. Speed is 3.2 m/s in
+any direction, including diagonals. With zero gravity and no inertia the
+player stops on key release. Escape clears held input. If drift is added
+later, keep releasing controls separate from braking.
+
+Start behind the pilot seat. Turn around to find the automatic bridge
+hatch, then follow the corridor to the facing lounge and equipment room
+hatches. A 0.32 m sphere slides against simplified walls and furniture.
+Small details and decorations have no individual colliders.
+
+For fixed-camera checks, use the [pilot seat](http://127.0.0.1:8080/?view=pilot)
+or [bridge](http://127.0.0.1:8080/?view=bridge). Both fit a centered crop of
+the source to the window and disable flight controls.
+
+### Time-mode test
 
 For a local test, start the viewer above and run this in a second terminal
 with FFmpeg on `PATH`:
@@ -35,16 +63,21 @@ with FFmpeg on `PATH`:
 uv run python -m server.relay --mode time
 ```
 
-Look for **LIVE FRAMES**, a moving clock and a stationary cabin. Press WASD
-and compare the keys in the window with **Input debug**. Collapse the debug
+Look for **LIVE FRAMES** and a moving clock. Press WASD and compare the keys
+in the window with **Input debug**. Collapse the debug
 panels for an unobstructed view. **HUD OFFLINE** is expected without a
-Player State feed. Stop the relay to check that the last image stays in the
-window, then restart it to resume playback.
+Player State feed. Stop the relay and check that flight continues with
+the last image in the window. Restart the relay to resume playback.
 
-Time mode and LingBot supply the same exterior plane. The viewer fits the
-video to the opening with a centered crop, preserving the source aspect
-ratio. A separate glass mesh adds a slight tint, brighter edges and a
-simulated reflection. The camera stays fixed relative to the cabin.
+### Exterior projection
+
+In free exploration the glass shader samples the same AV1 stream for both
+world sources. Each ray from the eye through the glass selects a direction
+in ship coordinates. The camera has a 54° vertical field of view. The source
+is assumed to cover 90° horizontally and is aimed 10° above the ship's
+forward axis to clear the helm. **Magenta** marks directions outside the
+source image. The stream has no depth, so the exterior is treated as distant.
+Cabin movement never changes LingBot's location.
 
 The viewer uses WebGPU bicubic filtering when enlarging the video.
 Add `?upscale=bilinear` (or `&upscale=bilinear` alongside `frames`) to
@@ -59,8 +92,8 @@ directory, copy the target file to `spaceship.glb` in the deployment output.
 The GLB is about 51 MB and includes its textures.
 
 Keep the model at unit scale, with `WindowGlass` and `WindowFrame` separate.
-The viewer replaces only the glass material and projects the glass outline
-onto the exterior video plane. The surrounding frame and instruments occlude
+The viewer replaces only the glass material, combining the projected video
+with tint and reflection in TSL. The surrounding frame and instruments occlude
 the video. See the [model handoff](art/HANDOFF.md) for coordinates and the
 [texture credits](src/client/web/cockpit/maps/SOURCES.md) for asset sources.
 
@@ -71,7 +104,8 @@ plus:
 
 - **Local UTC:** The browser's clock, displayed to milliseconds. Compare it
   with the relay's time-mode frames using synchronized clocks.
-- **Render FPS:** Newly drawn relay frames per second.
+- **Render FPS:** Newly drawn relay frames per second. Cabin movement runs
+  on the browser animation loop independently of this count.
 - **Incoming bitrate:** Video frame payload throughput, excluding transport overhead.
 - **Relay sound:** Clock test playback controls and the test signal's payload
   bitrate. Select **Play sound** to start the noise and ticking.

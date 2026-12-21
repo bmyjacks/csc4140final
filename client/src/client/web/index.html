@@ -20,11 +20,16 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=ship"></script>
+    <script type="module" src="/viewer.js?v=flight"></script>
   </head>
   <body>
     <main>
-      <canvas id="scene" aria-label="Game scene"></canvas>
+      <canvas
+        id="scene"
+        tabindex="-1"
+        aria-label="Game scene"
+        aria-describedby="flight-hint"
+      ></canvas>
       <div class="debug-panels">
         <details id="input-debug" class="debug-panel" open>
           <summary>
@@ -38,6 +43,7 @@
             <dd id="input-relay-status">Unavailable</dd>
           </dl>
           <p>Last 5 WASD presses. Newest on the right.</p>
+          <p id="flight-hint" role="status" hidden></p>
           <details id="relay-text">
             <summary>Relay text</summary>
             <form id="relay-text-form" class="relay-form">

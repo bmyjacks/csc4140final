@@ -1,13 +1,41 @@
 import * as THREE from "three/webgpu";
-import { Fn, If, texture, uniform, uv, vec2, vec4 } from "three/tsl";
-import { loadCabin } from "./cabin.js";
+import {
+  Fn,
+  If,
+  cameraPosition,
+  color,
+  fwidth,
+  max,
+  positionView,
+  positionWorld,
+  texture,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import { glassMaterial, loadCabin } from "./cabin.js";
+import { bridgePose, createFlight } from "./cockpit/flight.js";
 import { createHud } from "./hud.js";
+
+const sourceHorizontalFov = 90;
+const cameraFov = 54;
+// Aim the source above the helm, fixed in ship space even after the player
+// moves. With a level source the center of the image sits behind the seat.
+const sourcePitch = THREE.MathUtils.degToRad(10);
+
+function exteriorRay() {
+  const d = positionWorld.sub(cameraPosition);
+  const c = Math.cos(sourcePitch);
+  const s = Math.sin(sourcePitch);
+  return vec3(d.x, d.y.mul(c).add(d.z.mul(s)), d.z.mul(c).sub(d.y.mul(s)));
+}
 
 // Combine the two positive middle Catmull-Rom weights on each axis.
 // Bilinear filtering then covers the 4 × 4 neighborhood in nine samples.
-function sampleBicubic(map) {
+function sampleBicubic(map, coordsUV) {
   const size = vec2(map.size());
-  const pixel = uv().mul(size);
+  const pixel = coordsUV.mul(size);
   const center = pixel.sub(0.5).floor().add(0.5);
   const t = pixel.sub(center);
   const t2 = t.mul(t);
@@ -54,10 +82,7 @@ function projectOpening(camera, glass) {
   return opening;
 }
 
-export async function createRenderer(
-  canvas,
-  { bicubic = true, bridge = false } = {},
-) {
+export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   if (!navigator.gpu) {
     throw new Error(
       "WebGPU is unavailable. Open the viewer in a WebGPU-capable browser on localhost or HTTPS.",
@@ -68,6 +93,8 @@ export async function createRenderer(
     antialias: true,
     alpha: false,
   });
+  // r183 installs a fallback in its constructor. Fail initialization instead.
+  renderer._getFallback = null;
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) {
     throw new Error(
@@ -78,21 +105,21 @@ export async function createRenderer(
   const maxSize = device.limits.maxTextureDimension2D;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c1017);
-  const glass = await loadCabin(scene);
-  const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 30);
-  if (bridge) {
-    camera.position.set(0, 1.81, 3.12);
-    camera.rotation.x = 0.022;
-  } else {
+  const { ship, glass } = await loadCabin(scene);
+  const camera = new THREE.PerspectiveCamera(cameraFov, 1, 0.05, 40);
+  const fixed = view === "pilot" || view === "bridge";
+  bridgePose(camera);
+  if (view === "pilot") {
     camera.position.set(0, 1.96, -2.45);
     camera.lookAt(glass.getWorldPosition(new THREE.Vector3()));
   }
-  const opening = projectOpening(camera, glass);
-  const center = opening.getCenter(new THREE.Vector2());
-  const size = opening.getSize(new THREE.Vector2());
-  const minViewHeight = bridge
-    ? 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-    : size.y / 0.74;
+  const flight = fixed ? null : createFlight(camera, ship);
+  const opening = fixed ? projectOpening(camera, glass) : null;
+  const size = opening?.getSize(new THREE.Vector2());
+  const minViewHeight =
+    view === "pilot"
+      ? size.y / 0.74
+      : 2 * Math.tan(THREE.MathUtils.degToRad(cameraFov / 2));
   scene.add(camera);
   const hud = createHud();
   camera.add(hud.mesh);
@@ -102,51 +129,69 @@ export async function createRenderer(
   image.generateMipmaps = false;
   image.minFilter = THREE.LinearFilter;
   const map = texture(image);
-  const enlarge = uniform(false);
-  const material = new THREE.MeshBasicNodeMaterial();
-  material.colorNode = Fn(() => {
-    const color = vec4().toVar();
-    If(enlarge, () => {
-      color.assign(sampleBicubic(map));
+  const ready = uniform(false);
+  const focal = uniform(new THREE.Vector2());
+  // The GLB and source share ship coordinates (+Y up, -Z forward).
+  // Only ray direction matters for a distant world. Fixed views retain the
+  // original centered crop for comparing video and inspecting the clock.
+  const ray = fixed ? positionView : exteriorRay();
+  let slopes = ray.xy.div(max(ray.z.negate(), 0.0001));
+  if (fixed) slopes = slopes.sub(vec2(opening.getCenter(new THREE.Vector2())));
+  const coords = slopes.mul(focal).add(0.5);
+  const outside = ray.z
+    .greaterThanEqual(0)
+    .or(coords.lessThan(0).any())
+    .or(coords.greaterThan(1).any());
+  const exterior = Fn(() => {
+    const sample = map.sample(coords).level(0);
+    if (!bicubic) return sample;
+    const footprint = fwidth(coords.mul(vec2(map.size())));
+    const result = vec4().toVar();
+    If(max(footprint.x, footprint.y).lessThan(1), () => {
+      result.assign(sampleBicubic(map, coords));
     }).Else(() => {
-      color.assign(map.sample(uv()).level(0));
+      result.assign(sample);
     });
-    return color;
+    return result;
   })();
-  const world = new THREE.Mesh(new THREE.PlaneGeometry(), material);
-  // Beyond the bulkhead in both views, with the frame and helm writing depth.
-  const depth = 15;
-  world.position.set(center.x * depth, center.y * depth, -depth);
-  world.visible = false;
-  camera.add(world);
+  glass.material.dispose();
+  glass.material = glassMaterial(
+    glass,
+    ready.select(exterior.rgb, color(0x0c1017)),
+    outside,
+  );
+  // Warm up the aft materials before the first turn through the bridge hatch.
+  if (flight) {
+    scene.updateMatrixWorld(true);
+    await renderer.compileAsync(scene, camera);
+  }
   let sourceWidth = 0;
   let sourceHeight = 0;
-  let metersPerTexel = 0;
 
   function uploadFrame(frame) {
     const width = frame.displayWidth;
     const height = frame.displayHeight;
     if (width > maxSize || height > maxSize) return false;
     if (width !== sourceWidth || height !== sourceHeight) {
-      if (world.visible) image.dispose();
+      if (ready.value) image.dispose();
       sourceWidth = width;
       sourceHeight = height;
-      metersPerTexel = Math.max(size.x / width, size.y / height);
-      world.scale.set(
-        width * metersPerTexel * depth,
-        height * metersPerTexel * depth,
-        1,
-      );
+      const fx = fixed
+        ? Math.min(width / size.x, height / size.y)
+        : width /
+          (2 * Math.tan(THREE.MathUtils.degToRad(sourceHorizontalFov / 2)));
+      focal.value.set(fx / width, fx / height);
     }
     image.image = frame;
     image.needsUpdate = true;
     // Submit the copy now: the decoder closes the VideoFrame on return.
     renderer.initTexture(image);
-    world.visible = true;
+    ready.value = true;
     return { width, height };
   }
 
-  function draw() {
+  function draw(dt) {
+    flight?.tick(dt);
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
     const ratio = Math.min(
@@ -161,14 +206,15 @@ export async function createRenderer(
     }
 
     camera.aspect = width / height;
-    const viewHeight = Math.max(size.x / (camera.aspect * 0.8), minViewHeight);
+    const viewHeight = fixed
+      ? Math.max(size.x / (camera.aspect * 0.8), minViewHeight)
+      : minViewHeight;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewHeight / 2));
     camera.updateProjectionMatrix();
     const metersPerPixel = viewHeight / height;
     hud.layout(width, height, metersPerPixel);
-    enlarge.value = bicubic && metersPerTexel * ratio > metersPerPixel;
     renderer.render(scene, camera);
   }
 
-  return { uploadFrame, setHud: hud.setHud, draw, lost: device.lost };
+  return { uploadFrame, setHud: hud.setHud, draw, flight, lost: device.lost };
 }

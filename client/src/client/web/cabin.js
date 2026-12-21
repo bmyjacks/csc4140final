@@ -1,13 +1,13 @@
 import * as THREE from "three/webgpu";
-import { abs, color, min, positionLocal, smoothstep } from "three/tsl";
+import { abs, color, min, mix, positionLocal, smoothstep } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lighting } from "./cockpit/lighting.js";
 
-function glassMaterial(width, height) {
-  const material = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-  });
+export function glassMaterial(glass, exterior, outside) {
+  const { x: width, y: height } = new THREE.Box3()
+    .setFromObject(glass)
+    .getSize(new THREE.Vector3());
+  const material = new THREE.MeshBasicNodeMaterial();
   // The upper corners of the ship's octagonal opening are cut more deeply.
   const p = positionLocal.xy;
   const dx = abs(p.x)
@@ -25,8 +25,12 @@ function glassMaterial(width, height) {
   const strip = smoothstep(0.01, 0.06, reflection)
     .oneMinus()
     .mul(smoothstep(0.52, 0.78, abs(p.x)).oneMinus());
-  material.colorNode = color(0x8eb6cf).add(edge.mul(0.25)).add(strip.mul(0.5));
-  material.opacityNode = edge.mul(0.105).add(strip.mul(0.06)).add(0.026);
+  const tint = color(0x8eb6cf).add(edge.mul(0.25)).add(strip.mul(0.5));
+  const opacity = edge.mul(0.105).add(strip.mul(0.06)).add(0.026);
+  material.colorNode = outside.select(
+    color(0xff00ff),
+    mix(exterior.rgb, tint, opacity),
+  );
   return material;
 }
 
@@ -37,11 +41,7 @@ export async function loadCabin(scene) {
   if (!glass?.isMesh || !ship.getObjectByName("WindowFrame")) {
     throw new Error("spaceship.glb must contain WindowGlass and WindowFrame.");
   }
-  const bounds = new THREE.Box3().setFromObject(glass);
-  const size = bounds.getSize(new THREE.Vector3());
-  glass.material.dispose();
-  glass.material = glassMaterial(size.x, size.y);
   scene.add(ship);
   lighting(scene);
-  return glass;
+  return { ship, glass };
 }

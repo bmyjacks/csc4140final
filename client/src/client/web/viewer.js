@@ -180,7 +180,7 @@ function readPlayerState(data) {
 
 async function start() {
   showSceneStatus(false, "Loading spaceship…");
-  const { createRenderer } = await import("./renderer.js?v=ship");
+  const { createRenderer } = await import("./renderer.js?v=flight");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
@@ -190,10 +190,17 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const renderer = await createRenderer(canvas, {
     bicubic: params.get("upscale") !== "bilinear",
-    bridge: params.get("view") === "bridge",
+    view: params.get("view"),
   });
   const feeds = new AbortController();
+  if (renderer.flight) {
+    const { bindFlight } = await import("./cockpit/flight.js");
+    const hint = document.querySelector("#flight-hint");
+    hint.hidden = false;
+    bindFlight(canvas, renderer.flight, hint, feeds.signal);
+  }
   let animationFrame;
+  let previousDraw;
   let state = null;
   let uploadedFrame;
   let lastDrawnAt;
@@ -227,9 +234,12 @@ async function start() {
 
   function scheduleDraw() {
     if (animationFrame !== undefined) return;
-    animationFrame = requestAnimationFrame(() => {
+    animationFrame = requestAnimationFrame((now) => {
       animationFrame = undefined;
-      renderer.draw();
+      const dt = previousDraw === undefined ? 0 : (now - previousDraw) / 1000;
+      previousDraw = now;
+      renderer.draw(dt);
+      if (renderer.flight) scheduleDraw();
       if (!uploadedFrame) return;
       const { receivedAt, dimensions } = uploadedFrame;
       uploadedFrame = undefined;
