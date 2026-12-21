@@ -20,7 +20,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=flight"></script>
+    <script type="module" src="/viewer.js?v=inertia"></script>
   </head>
   <body>
     <main>
@@ -43,6 +43,18 @@
             <dd id="input-relay-status">Unavailable</dd>
           </dl>
           <p>Last 5 WASD presses. Newest on the right.</p>
+          <div id="flight-stats" hidden>
+            <dl>
+              <dt>Speed</dt>
+              <dd id="flight-speed">0.00 m/s</dd>
+              <dt>Velocity X</dt>
+              <dd id="velocity-x">0.00 m/s</dd>
+              <dt>Velocity Y</dt>
+              <dd id="velocity-y">0.00 m/s</dd>
+              <dt>Velocity Z</dt>
+              <dd id="velocity-z">0.00 m/s</dd>
+            </dl>
+          </div>
           <p id="flight-hint" role="status" hidden></p>
           <details id="relay-text">
             <summary>Relay text</summary>

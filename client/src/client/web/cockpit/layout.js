@@ -93,14 +93,27 @@ export function tickDoors(doors, p, dt) {
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-function resolve(p, doors) {
+// Remove only the component directed into a surface with outward unit normal n.
+function slide(v, nx, ny, nz) {
+  const inward = Math.min(0, v.x * nx + v.y * ny + v.z * nz);
+  v.x -= inward * nx;
+  v.y -= inward * ny;
+  v.z -= inward * nz;
+}
+
+export function resolveContacts(p, velocity, doors) {
   const bridge = p.z < 5.81;
-  p.y = clamp(p.y, 0.04 + radius, (bridge ? 4.78 : 3.2) - radius);
+  const floor = 0.04 + radius;
+  const ceiling = (bridge ? 4.78 : 3.2) - radius;
+  if (p.y <= floor) velocity.y = Math.max(0, velocity.y);
+  if (p.y >= ceiling) velocity.y = Math.min(0, velocity.y);
+  p.y = clamp(p.y, floor, ceiling);
   // Sloping shoulders of the bridge and corridor.
   const corridor = Math.abs(p.x) < 2.25 && Math.abs(p.z - 14) > 1.1;
   const limit = bridge ? 7.46 : corridor ? 4.95 : Infinity;
   const overlap = Math.abs(p.x) + p.y + Math.SQRT2 * radius - limit;
   if (overlap > 0) {
+    slide(velocity, -Math.sign(p.x) * Math.SQRT1_2, -Math.SQRT1_2, 0);
     p.x -= (Math.sign(p.x) * overlap) / 2;
     p.y -= overlap / 2;
   }
@@ -114,28 +127,22 @@ function resolve(p, doors) {
     const dy = p.y - clamp(p.y, b.bottom, b.top);
     const d2 = dx * dx + dz * dz + dy * dy;
     if (d2 >= radius * radius || d2 === 0) continue;
-    const k = radius / Math.sqrt(d2) - 1;
-    p.x += (b.c * dx + b.s * dz) * k;
-    p.y += dy * k;
-    p.z += (b.c * dz - b.s * dx) * k;
+    const d = Math.sqrt(d2);
+    const nx = (b.c * dx + b.s * dz) / d;
+    const ny = dy / d;
+    const nz = (b.c * dz - b.s * dx) / d;
+    slide(velocity, nx, ny, nz);
+    p.x += nx * (radius - d);
+    p.y += ny * (radius - d);
+    p.z += nz * (radius - d);
   }
   for (const { center, along, normal, right } of doors) {
     const across = Math.abs(p[along] - center[along]);
     const depth = p[normal] - center[normal];
     if (across > 1.02 || Math.abs(depth) >= radius + 0.16) continue;
     if (across + radius > right.position.x) {
+      if (velocity[normal] * depth < 0) velocity[normal] = 0;
       p[normal] = center[normal] + Math.sign(depth) * (radius + 0.16);
     }
-  }
-}
-
-export function move(p, delta, doors) {
-  // Substeps smaller than the sphere radius prevent tunneling at low FPS.
-  const steps = Math.ceil(Math.hypot(delta.x, delta.y, delta.z) / 0.025);
-  for (let i = 0; i < steps; i++) {
-    p.x += delta.x / steps;
-    p.y += delta.y / steps;
-    p.z += delta.z / steps;
-    resolve(p, doors);
   }
 }

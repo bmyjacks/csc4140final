@@ -178,6 +178,27 @@ function readPlayerState(data) {
   return { hp, maxHp, stamina, maxStamina, playerLevel };
 }
 
+function flightStats(velocity) {
+  const panel = document.querySelector("#input-debug");
+  const speed = document.querySelector("#flight-speed");
+  const axes = ["x", "y", "z"].map((axis) => [
+    axis,
+    document.querySelector(`#velocity-${axis}`),
+  ]);
+  document.querySelector("#flight-stats").hidden = false;
+  let nextUpdate = 0;
+  function display(field, value) {
+    const text = `${(Math.abs(value) < 0.005 ? 0 : value).toFixed(2)} m/s`;
+    if (field.textContent !== text) field.textContent = text;
+  }
+  return (now) => {
+    if (!panel.open || now < nextUpdate) return;
+    nextUpdate = now + 100;
+    display(speed, velocity.length());
+    for (const [axis, field] of axes) display(field, velocity[axis]);
+  };
+}
+
 async function start() {
   showSceneStatus(false, "Loading spaceship…");
   const { createRenderer } = await import("./renderer.js?v=flight");
@@ -193,11 +214,13 @@ async function start() {
     view: params.get("view"),
   });
   const feeds = new AbortController();
+  let updateFlightStats;
   if (renderer.flight) {
     const { bindFlight } = await import("./cockpit/flight.js");
     const hint = document.querySelector("#flight-hint");
     hint.hidden = false;
     bindFlight(canvas, renderer.flight, hint, feeds.signal);
+    updateFlightStats = flightStats(renderer.flight.velocity);
   }
   let animationFrame;
   let previousDraw;
@@ -239,6 +262,7 @@ async function start() {
       const dt = previousDraw === undefined ? 0 : (now - previousDraw) / 1000;
       previousDraw = now;
       renderer.draw(dt);
+      updateFlightStats?.(now);
       if (renderer.flight) scheduleDraw();
       if (!uploadedFrame) return;
       const { receivedAt, dimensions } = uploadedFrame;

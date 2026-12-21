@@ -1,7 +1,7 @@
 import { Vector3 } from "three/webgpu";
-import { bindDoors, move, tickDoors } from "./layout.js";
+import { bindDoors, tickDoors } from "./layout.js";
+import { advance } from "./motion.js";
 
-const speed = 3.2;
 const rollSpeed = Math.PI / 2;
 const sensitivity = 0.002;
 
@@ -14,6 +14,7 @@ export function createFlight(camera, ship) {
   const doors = bindDoors(ship);
   const keys = new Set();
   const direction = new Vector3();
+  const velocity = new Vector3();
   const axis = (positive, negative) =>
     Number(keys.has(positive)) - Number(keys.has(negative));
 
@@ -38,7 +39,6 @@ export function createFlight(camera, ship) {
   function tick(seconds) {
     const dt = Math.min(seconds, 0.1);
     tickDoors(doors, camera.position, dt);
-    if (keys.size === 0 || keys.has("KeyX")) return;
     const roll = axis("KeyQ", "KeyE");
     if (roll) camera.rotateZ(roll * rollSpeed * dt).quaternion.normalize();
     const down = keys.has("ShiftLeft") || keys.has("ShiftRight");
@@ -47,19 +47,18 @@ export function createFlight(camera, ship) {
       Number(keys.has("Space")) - Number(down),
       axis("KeyS", "KeyW"),
     );
-    direction
-      .normalize()
-      .applyQuaternion(camera.quaternion)
-      .multiplyScalar(speed * dt);
-    move(camera.position, direction, doors);
+    // Only new thrust follows the camera. Existing momentum stays in ship space.
+    direction.applyQuaternion(camera.quaternion);
+    advance(camera.position, velocity, direction, keys.has("KeyX"), doors, dt);
   }
 
   function reset() {
     keys.clear();
+    velocity.set(0, 0, 0);
     bridgePose(camera);
   }
 
-  return { keys, look, level, reset, tick };
+  return { keys, velocity, look, level, reset, tick };
 }
 
 const controls = new Set([
@@ -82,9 +81,10 @@ export function bindFlight(canvas, flight, hint, signal) {
   let dragMode = false;
   const active = () =>
     locked() || (dragMode && document.activeElement === canvas);
-  const instructions = "Click the scene to explore. WASD moves, mouse looks.";
+  const instructions =
+    "Click to explore. WASD applies thrust. Hold X to brake.";
   const help =
-    "Space / Shift rise and descend. Q / E roll. X brakes. R levels. Home resets. Esc releases controls.";
+    "Space / Shift thrust up and down. Q / E roll. Hold X to brake. R levels. Home resets. Esc releases controls and keeps drift.";
   const release = () => {
     flight.keys.clear();
     dragMode = false;

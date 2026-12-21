@@ -15,7 +15,16 @@ One image from the World Source at a moment in time.
 The player's position and orientation relative to the spaceship, including roll. Moving the Cabin Viewpoint changes the view through the Window without moving the viewpoint in the outside world.
 
 **Cabin Movement**:
-The player's free movement inside the spaceship in zero gravity. Forward, right and up follow the player's orientation, even when the player is upside down.
+The player's free movement inside the spaceship in zero gravity. Turning changes the direction of Thrust while preserving the player's existing motion relative to the ship.
+
+**Thrust**:
+The player's acceleration along their own forward, right and up axes, even when upside down.
+
+**Drift**:
+The player's continued motion relative to the spaceship after Thrust stops. A collision removes motion into the surface while preserving motion along it.
+
+**Braking**:
+The gradual reduction of the player's speed relative to the spaceship, regardless of which way the player faces.
 
 **Bridge Viewpoint**:
 The starting Cabin Viewpoint behind the pilot seat, facing the Window. It is also the return point when the player resets their position.

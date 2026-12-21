@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  bindDoors,
-  move,
-  tickDoors,
-} from "../src/client/web/cockpit/layout.js";
+import { bindDoors, tickDoors } from "../src/client/web/cockpit/layout.js";
+import { advance } from "../src/client/web/cockpit/motion.js";
+
+const idle = { x: 0, y: 0, z: 0 };
+const right = { x: 1, y: 0, z: 0 };
+
+function near(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≠ ${expected}`);
+}
+
+// Drive geometry checks with a fresh velocity for each requested displacement.
+function move(p, delta, doors) {
+  const seconds = Math.hypot(delta.x, delta.y, delta.z) / 3.2;
+  const velocity = {
+    x: delta.x / seconds,
+    y: delta.y / seconds,
+    z: delta.z / seconds,
+  };
+  advance(p, velocity, idle, false, doors, seconds);
+}
 
 // Read the actual node names and local translations without loading textures.
 const bytes = readFileSync(new URL("../art/spaceship.glb", import.meta.url));
@@ -92,4 +107,84 @@ test("a seat blocks forward travel but can be flown over; glass permits sliding"
   travel(1.2, 0, -1.2);
   assert.ok(p.x > 1.19);
   assert.ok(Math.abs(p.z - z) < 0.001);
+});
+
+test("thrust, drift and braking distances are independent of frame rate", () => {
+  for (const fps of [16, 30, 60, 120]) {
+    const { p, doors } = setup();
+    const v = { ...idle };
+    for (let i = 0; i < fps; i++) advance(p, v, right, false, doors, 1 / fps);
+    near(v.x, 3.2);
+    near(p.x, 1.6);
+    for (let i = 0; i < fps / 2; i++)
+      advance(p, v, idle, false, doors, 1 / fps);
+    near(v.x, 3.2);
+    near(p.x, 3.2);
+    for (let i = 0; i < fps / 2; i++)
+      advance(p, v, right, true, doors, 1 / fps);
+    near(v.x, 0);
+    near(p.x, 4);
+  }
+});
+
+test("braking stops within a step, never reverses or applies held thrust", () => {
+  for (const speed of [0.8, 1.6, 3.2, 0.023]) {
+    const { p, doors } = setup();
+    const v = { ...idle, x: speed };
+    advance(p, v, right, true, doors, 0.57);
+    near(v.x, 0);
+    near(p.x, speed ** 2 / (2 * 6.4));
+  }
+});
+
+test("diagonal thrust shares one acceleration and speed budget", () => {
+  const { p, doors } = setup();
+  const v = { ...idle };
+  const diagonal = { x: 1, y: 1, z: -1 };
+  advance(p, v, diagonal, false, doors, 0.5);
+  near(Math.hypot(v.x, v.y, v.z), 1.6);
+  advance(p, v, diagonal, false, doors, 0.7);
+  near(Math.hypot(v.x, v.y, v.z), 3.2);
+  near(v.x, v.y);
+  near(v.x, -v.z);
+});
+
+test("opposing thrust crosses zero and reverses direction", () => {
+  const { p, doors } = setup();
+  const v = { ...idle, x: -1.6 };
+  advance(p, v, right, false, doors, 0.5);
+  near(v.x, 0);
+  near(p.x, -0.4);
+  advance(p, v, right, false, doors, 0.5);
+  near(v.x, 1.6);
+  near(p.x, 0);
+});
+
+test("impacts cancel inward velocity and preserve sliding after contact", () => {
+  const { doors } = setup();
+  const p = { x: 0, y: 2.8, z: -4 };
+  const v = { x: 1, y: 0, z: -2 };
+  advance(p, v, idle, false, doors, 0.5);
+  near(v.z, 0);
+  near(v.x, 1);
+  advance(p, v, idle, false, doors, 0.5);
+  near(p.x, 1);
+  near(p.z, -4.28);
+  advance(p, v, { ...idle, z: 1 }, false, doors, 0.1);
+  near(v.z, 0.32);
+  v.y = 2;
+  advance(p, v, idle, false, doors, 1);
+  near(v.y, 0);
+  near(v.x, 1);
+});
+
+test("drift into a closed hatch does not resume when the panels open", () => {
+  const { p, doors } = setup();
+  const v = { ...idle, z: 3.2 };
+  advance(p, v, idle, false, doors, 1);
+  near(v.z, 0);
+  const stoppedAt = p.z;
+  tickDoors(doors, p, 1);
+  advance(p, v, idle, false, doors, 1);
+  near(p.z, stoppedAt);
 });

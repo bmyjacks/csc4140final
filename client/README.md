@@ -30,24 +30,30 @@ Open the [viewer](http://127.0.0.1:8080/) and click the scene to capture
 the mouse. In browsers that deny pointer lock, click to focus and drag with
 the left mouse button to look around. Press Escape to release the controls.
 
-| Control       | Action                                                |
-| ------------- | ----------------------------------------------------- |
-| W / S, A / D  | Move forward / backward, strafe left / right          |
-| Space / Shift | Move up / down relative to the player                 |
-| Mouse         | Yaw and pitch without a vertical limit                |
-| Q / E         | Roll left / right                                     |
-| Hold X        | Brake while movement keys are held                    |
-| R             | Level the camera while keeping its horizontal heading |
-| Home          | Return to the starting bridge pose                    |
+| Control       | Action                                                        |
+| ------------- | ------------------------------------------------------------- |
+| W / S, A / D  | Thrust forward / backward, left / right                       |
+| Space / Shift | Thrust up / down relative to the player                       |
+| Mouse         | Yaw and pitch without a vertical limit                        |
+| Q / E         | Roll left / right                                             |
+| Hold X        | Brake to a stop, overriding thrust but allowing roll and look |
+| R             | Level the camera while keeping its horizontal heading         |
+| Home          | Return to the starting bridge pose at rest                    |
 
-Movement follows the camera even when upside down. Speed is 3.2 m/s in
-any direction, including diagonals. With zero gravity and no inertia the
-player stops on key release. Escape clears held input. If drift is added
-later, keep releasing controls separate from braking.
+Thrust follows the camera even when upside down. It adds 3.2 m/s² up to
+a total speed of 3.2 m/s, including diagonals. Release the keys to drift
+at constant velocity. Turning, leveling and pressing Escape preserve that
+velocity. Hold the opposite direction to slow down and reverse, or hold
+X to brake at 6.4 m/s². From full speed, allow 0.5 seconds and 0.8 m to stop.
+
+**Input debug** shows speed and velocity in ship coordinates, in m/s.
+Positive X points right from the initial bridge view, positive Y points up
+and negative Z points toward the window.
 
 Start behind the pilot seat. Turn around to find the automatic bridge
 hatch, then follow the corridor to the facing lounge and equipment room
 hatches. A 0.32 m sphere slides against simplified walls and furniture.
+Contact cancels velocity into the surface and preserves drift along it.
 Small details and decorations have no individual colliders.
 
 For fixed-camera checks, use the [pilot seat](http://127.0.0.1:8080/?view=pilot)
