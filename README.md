@@ -97,6 +97,9 @@ Start the [browser viewer](client/README.md) and open
 <http://127.0.0.1:8080>. It shows **DISCONNECTED** while the relay is down.
 Click through Alice-01’s [photo survey briefing](client/README.md#photo-survey)
 or press Enter. **F** saves a photograph and **J** opens the journal.
+Approach the central seat and press **Enter** to take the [manual helm](client/README.md#manual-helm).
+Each survey sector ends with a hyperspace jump. When the supernova alarm
+appears, follow the directions to the Equipment Room to deploy the shields.
 Use <http://127.0.0.1:8080/?debug> to start with both debug panels open.
 Choose the World Source when starting the relay with `--mode time` or
 `--mode lingbot`. Both use the same viewer and [AV1 protocol](client/README.md#browser-facing-protocol).

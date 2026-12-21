@@ -45,6 +45,9 @@ The range of directions covered by a Scene Frame. A sightline through a Window c
 **Camera Action**:
 A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
+**Manual Helm**:
+The pilot seat and flight stick on the bridge. While seated, the player supplies local steering input with the stick or movement keys. The World Source continues its scripted Camera Actions.
+
 **Alice-01**:
 The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
 
@@ -53,6 +56,12 @@ A mission introduced by Alice-01 in which the player aims to save at least one p
 
 **Sector**:
 One numbered visit to Pelagos, Lumen Shoal or Ember Rift in the repeating Photo Survey route. The name identifies the visit independently of what appears in the Exterior View.
+
+**Hyperspace Jump**:
+The transition between Sectors, visible through both Windows. The next Sector's countdown starts on arrival.
+
+**Supernova**:
+A single emergency during a Photo Survey. The player must activate the shields at the Equipment Room console before impact. The Sector countdown pauses until the ship recovers.
 
 **Exploration Journal**:
 The player's collection of saved survey photographs across flights. Each photograph belongs to the Sector and viewpoint at the moment of capture.

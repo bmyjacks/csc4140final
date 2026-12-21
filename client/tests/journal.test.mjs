@@ -124,8 +124,10 @@ test("only active time counts and warnings fire once per threshold", () => {
   assert.equal(trip.update(365100, true), undefined);
   assert.equal(trip.update(375001, true), "countdown");
   assert.equal(clockText(trip.current.remaining), "00:05");
-  assert.equal(trip.update(380100, true), "next");
+  assert.equal(trip.update(380100, true), "jump");
   assert.equal(trip.current.name, "Lumen Shoal");
+  assert.equal(trip.current.remaining, 90);
+  assert.equal(trip.update(383500, true), "next");
   assert.ok(Math.abs(trip.current.remaining - 89.9) < 1e-6);
 });
 
@@ -135,12 +137,19 @@ test("saved and pending photos suppress reminders; revisits start fresh", () => 
   trip.current.photos = 2;
   assert.equal(trip.update(75000, true), undefined);
   assert.equal(trip.update(85000, true), "countdown");
-  assert.equal(trip.update(90000, true), "next");
+  assert.equal(trip.update(90000, true), "jump");
+  assert.equal(trip.update(93400, true), "next");
   trip.current.saving = 1;
-  assert.equal(trip.update(165000, true), undefined);
-  trip.update(180000, true);
+  assert.equal(trip.update(120000, true), "warning");
+  assert.ok(
+    trip.storm.deploy({ x: -5, y: 1.582, z: 14 }, { x: -1, y: 0, z: 0 }),
+  );
+  assert.equal(trip.update(144800, true), "clear");
+  assert.equal(trip.update(193200, true), undefined);
+  assert.equal(trip.current.remaining, 15);
+  trip.update(208200, true);
   assert.equal(trip.current.name, "Ember Rift");
-  trip.update(270000, true);
+  trip.update(301600, true);
   assert.equal(trip.current.number, 4);
   assert.equal(trip.current.name, "Pelagos");
   assert.equal(trip.current.photos, 0);

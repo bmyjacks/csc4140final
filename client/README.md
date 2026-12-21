@@ -44,6 +44,49 @@ if you still need a photo and announces the next sector at 5 seconds.
 The survey continues even if you miss a shot. Each visit starts at zero,
 including return visits to the same sector.
 
+### Manual helm
+
+Fly within 1.65 m of the central pilot seat. Press **Enter**, click the
+seat or use **Take the helm**. Boarding stops drift. Drag the flight stick
+or use **WASD** to steer. The indicator shows direction and strength.
+**F** records a Helm view. Press **Enter** or click **Leave helm** to return
+to your previous position and orientation at rest.
+
+Steering stays local. The viewer emits `helm-input` events on `window` with
+`detail` fields `active`, `x` (right), `y` (forward), `magnitude` (0–1) and
+`actions` (an array of WASD letters). The stick centers when released, on
+loss of focus, and when the journal opens. The Time relay can still echo
+physical key presses for diagnostics. Neither source uses these events to
+change the exterior camera.
+
+### Hyperspace and supernova
+
+Each 90-second visit ends with a 3.4-second jump across both windows. The
+shutter and steering pause during transit. Arrival reports the previous
+sector's photo result and starts a fresh 90 seconds. The relay keeps
+streaming. Reduced motion replaces the moving tunnel with a stationary
+haze and suppresses bright flashes.
+
+After 120 active seconds, including jump time, a supernova interrupts the
+survey once. The alarm releases the helm, closes the journal and appears
+even with the HUD hidden. You have **20 seconds** to reach the Equipment
+Room. From the bridge, go through the aft hatch and follow the passage to
+the junction. Follow the on-screen directions to the central column.
+Face its orange display within 2.25 m and press **Enter**, click the display
+or use **Deploy shields**.
+
+The bridge camera shows the shield absorbing the impact. **Esc**, **WASD**
+or **Return to console** restores your view in the Equipment Room. The
+sector countdown resumes after recovery. Missing the deadline opens
+**Restart mission**. Restarting returns to Alice’s briefing and keeps the
+live connection and saved journal photos. Hidden tabs and feed holds pause
+the jump and emergency clocks too.
+
+For a quick check after the briefing, use [jump preview](http://127.0.0.1:8080/?jump=preview)
+to start at the helm with eight seconds until the first jump, or
+[storm preview](http://127.0.0.1:8080/?storm=preview) for an alarm after four
+seconds. Restarting after failure restores normal timings.
+
 ### Exploration Journal
 
 Face the bridge window or frame the center of the lounge porthole while
@@ -62,7 +105,7 @@ store `photos`). Reloading starts a fresh survey and keeps the journal on
 the same origin, including the port. Clearing site data removes the photos.
 The viewer does not upload them.
 
-The survey UI and journal are adapted from `redesign/spaceship-exploration`
+The survey UI, journal, helm, jumps and emergency are adapted from `redesign/spaceship-exploration`
 (`152ea3b`). Share Tech Mono Latin comes from `@fontsource/share-tech-mono`
 5.3.1 under the [SIL Open Font License](src/client/web/cockpit/fonts/OFL.txt).
 

@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/style.css?v=survey" />
     <link rel="stylesheet" href="/cockpit/comms.css?v=alice" />
     <link rel="stylesheet" href="/cockpit/flight.css" />
+    <link rel="stylesheet" href="/cockpit/navigation.css" />
     <link rel="stylesheet" href="/journal/book.css" />
     <script type="importmap">
       {
@@ -30,7 +31,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=alice"></script>
+    <script type="module" src="/viewer.js?v=p1"></script>
   </head>
   <body>
     <main>
@@ -54,7 +55,7 @@
             <div id="track"><div></div></div>
           </div>
           <div class="telemetry" id="station">
-            <small>ZERO GRAVITY</small>
+            <small id="drive">ZERO GRAVITY</small>
             <span id="zone"></span>
             <span id="sky"></span>
           </div>
@@ -63,7 +64,40 @@
           <kbd>Enter</kbd> Alice-01
         </button>
         <div id="hints"><kbd>WASD</kbd> Thrust <kbd>X</kbd> Brake</div>
+        <div id="helm-controls" hidden>
+          <div id="signal" hidden>
+            <div id="bearing"><i id="axis"></i></div>
+            <div>
+              <small>LOCAL INPUT</small><span id="command">Neutral</span>
+            </div>
+          </div>
+          <button id="helm" aria-keyshortcuts="Enter">
+            <kbd>Enter</kbd> <span id="helm-action">Take the helm</span>
+          </button>
+        </div>
       </aside>
+      <section id="alarm" hidden aria-label="Supernova emergency">
+        <div>
+          <strong id="danger" role="alert"></strong
+          ><span id="deadline" role="timer"></span>
+        </div>
+        <p id="objective"></p>
+        <span id="route"></span>
+        <button id="deploy" aria-keyshortcuts="Enter" hidden>
+          <kbd>Enter</kbd> Deploy shields
+        </button>
+        <button id="return" hidden><kbd>Esc</kbd> Return to console</button>
+        <i></i>
+      </section>
+      <dialog id="failure" aria-labelledby="failure-title">
+        <small>ALICE-01 / MISSION REPORT</small>
+        <h2 id="failure-title">Survey interrupted</h2>
+        <p>
+          The supernova hit before the shields came online. Your saved photos
+          are still in the Exploration Journal.
+        </p>
+        <button id="restart" autofocus><kbd>Enter</kbd> Restart mission</button>
+      </dialog>
       <nav id="tools" aria-label="Survey controls" hidden>
         <button id="shutter" disabled aria-keyshortcuts="F">
           <svg viewBox="0 0 24 24" aria-hidden="true">

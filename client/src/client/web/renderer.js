@@ -14,9 +14,11 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js";
+import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p1";
 import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
-import { bridgePose, createFlight } from "./cockpit/flight.js?v=alice";
+import { bridgePose, createFlight } from "./cockpit/flight.js?v=p1";
+import { bindStations } from "./cockpit/stations.js";
+import { effects } from "./cockpit/effects.js";
 import { compartmentAt } from "./cockpit/layout.js";
 
 const sourceHorizontalFov = 90;
@@ -116,9 +118,10 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     camera.lookAt(bridge.getWorldPosition(new THREE.Vector3()));
   }
   const flight = fixed ? null : createFlight(camera, ship);
-  const alice = fixed
-    ? null
-    : bindAlice(ship, camera, matchMedia("(prefers-reduced-motion: reduce)"));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const alice = fixed ? null : bindAlice(ship, camera, reduced);
+  const stations = fixed ? null : bindStations(ship, camera, flight, reduced);
+  const fx = fixed ? null : effects(scene, bridge, lounge, reduced);
   function pickAlice(event, locked) {
     const pointer = new THREE.Vector2();
     if (!locked) {
@@ -141,6 +144,8 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   scene.add(camera);
 
   function viewpoint() {
+    if (stations?.seated) return "Helm";
+    if (stations?.monitor) return "Bridge";
     const room = compartmentAt(camera.position);
     if (room !== "Bridge" && room !== "Crew Lounge") return null;
     // Project the actual pane center so framing works at any roll and aspect.
@@ -166,7 +171,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   const map = texture(image);
   const ready = uniform(false);
   const focal = uniform(new THREE.Vector2());
-  function project(ray, crop) {
+  function project(ray, crop, small = false) {
     let slopes = ray.xy.div(max(ray.z.negate(), 0.0001));
     if (crop) slopes = slopes.sub(vec2(crop.getCenter(new THREE.Vector2())));
     const coords = slopes.mul(focal).add(0.5);
@@ -186,14 +191,24 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
       });
       return result;
     })();
-    return { exterior: ready.select(video.rgb, color(0x0c1017)), outside };
+    // The local effects cover the whole aperture, including rays outside
+    // the video. Only the bridge video has the ten-degree upward tilt.
+    const overlay =
+      fx &&
+      ((view, offset) =>
+        fx.glass(view, offset, (small ? ray : d).normalize(), small));
+    return {
+      exterior: ready.select(video.rgb, color(0x0c1017)),
+      outside,
+      overlay,
+    };
   }
 
   // Both panes sample one texture. Looking out of the lounge, +X is forward
   // and +Z is right. The fixed camera presets only frame the bridge.
   const d = positionWorld.sub(cameraPosition);
   setBridgeGlass(bridge, project(fixed ? positionView : bridgeRay(d), opening));
-  setLoungeGlass(lounge, project(vec3(d.z, d.y, d.x.negate())));
+  setLoungeGlass(lounge, project(vec3(d.z, d.y, d.x.negate()), null, true));
   // Warm up the aft materials before the first turn through the bridge hatch.
   if (flight) {
     scene.updateMatrixWorld(true);
@@ -225,7 +240,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   }
 
   function draw(dt) {
-    flight?.tick(dt);
+    stations?.tick(dt);
     alice?.update(dt, performance.now());
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
@@ -253,6 +268,18 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     uploadFrame,
     draw,
     flight,
+    stations,
+    updateEffects(trip) {
+      fx.update(camera, trip);
+      const storm = trip.storm;
+      stations.panel.draw(
+        storm.active && storm.shielded
+          ? "online"
+          : storm.state === "warning"
+            ? "ready"
+            : "standby",
+      );
+    },
     alice,
     pickAlice,
     lost: device.lost,

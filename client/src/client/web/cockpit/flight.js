@@ -59,7 +59,12 @@ export function createFlight(camera, ship) {
     bridgePose(camera, bridgeHeading(camera.aspect));
   }
 
-  return { keys, velocity, look, level, reset, tick };
+  function previewHelm() {
+    reset();
+    camera.position.set(0, 1.81, -1.38);
+    camera.rotation.set(0, 0, 0);
+  }
+  return { keys, velocity, look, level, reset, tick, previewHelm };
 }
 
 const controls = new Set([
@@ -77,11 +82,11 @@ const controls = new Set([
   "Home",
 ]);
 
-export function bindFlight(canvas, flight, hint, signal, interact) {
+export function bindFlight(canvas, flight, hint, signal, interact, blocked) {
   const locked = () => document.pointerLockElement === canvas;
   let dragMode = false;
   const active = () =>
-    locked() || (dragMode && document.activeElement === canvas);
+    !blocked() && (locked() || (dragMode && document.activeElement === canvas));
   const instructions =
     "Click to explore. WASD applies thrust. Hold X to brake.";
   const help =
@@ -102,6 +107,7 @@ export function bindFlight(canvas, flight, hint, signal, interact) {
   canvas.addEventListener(
     "click",
     async (event) => {
+      if (blocked()) return;
       if (!dragged && interact(event, locked())) return;
       if (active()) return;
       canvas.focus({ preventScroll: true });
@@ -125,6 +131,7 @@ export function bindFlight(canvas, flight, hint, signal, interact) {
   document.addEventListener(
     "mousemove",
     (event) => {
+      if (blocked()) return;
       if (event.buttons & 1 && (event.movementX || event.movementY))
         dragged = true;
       if (
@@ -176,4 +183,8 @@ export function bindFlight(canvas, flight, hint, signal, interact) {
     },
     { once: true },
   );
+  return function resume() {
+    canvas.focus({ preventScroll: true });
+    if (!locked()) enableDrag();
+  };
 }

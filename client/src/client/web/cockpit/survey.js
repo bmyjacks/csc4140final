@@ -57,9 +57,10 @@ export function captureQueue(save, done, fail) {
 export function survey(notify) {
   const db = archive();
   const book = createBook(db);
-  const flight =
+  const flightId = () =>
     crypto.randomUUID?.() ??
     crypto.getRandomValues(new Uint32Array(4)).join("-");
+  let flight = flightId();
   let sequence = 0;
   function fail(error) {
     const text =
@@ -82,6 +83,10 @@ export function survey(notify) {
       return book.open;
     },
     toggle: book.toggle,
+    restart() {
+      flight = flightId();
+      sequence = 0;
+    },
     // Copy immediately after render(), before WebGPU presents the canvas.
     capture(canvas, sector, viewpoint) {
       if (queue.count >= 4)
