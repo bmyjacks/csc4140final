@@ -1,6 +1,6 @@
 import { resolveContacts } from "./layout.js";
 
-const maxSpeed = 3.2; // m/s
+export const maxSpeed = 3.2; // m/s
 const thrust = 3.2; // m/s²
 const braking = 6.4; // m/s²
 

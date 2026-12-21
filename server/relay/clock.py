@@ -12,17 +12,12 @@ from datetime import UTC, datetime
 from itertools import islice
 from math import cos, sin, tau
 from unicodedata import category
-from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
 from websockets.exceptions import ConnectionClosed
 
-from server.lingbot.protocol import SIZE
-
-from .audio import CONFIG as AUDIO_CONFIG
 from .audio import stream_audio
-from .av1 import stream_av1
-from .sfx import CONFIG as SFX_CONFIG
+from .av1 import SIZE, stream_av1, stream_header
 
 LOG = logging.getLogger(__name__)
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
@@ -166,19 +161,9 @@ async def echo_text(client, clock_input, message):
     await client.send(json.dumps(reply, ensure_ascii=False))
 
 
-async def receive_clock_input(client, clock_input, params, sfx):
-    text_enabled = params.get("clock-text") == ["1"]
-    audio_enabled = params.get("clock-audio") == ["1"]
+async def receive_clock_input(client, clock_input, audio, sfx):
     audio_task = None
     try:
-        if params.get("clock-input") == ["1"]:
-            await client.send("clock-input-v1")
-        if text_enabled:
-            await client.send("clock-text-v1")
-        if audio_enabled:
-            await client.send(AUDIO_CONFIG)
-        if sfx is not None:
-            await client.send(SFX_CONFIG)
         async for raw in client:
             if not isinstance(raw, str):
                 continue
@@ -193,11 +178,11 @@ async def receive_clock_input(client, clock_input, params, sfx):
                 key = message.get("key")
                 if key in KEYS:
                     clock_input.keys.append(key)
-            elif text_enabled and kind == "text":
+            elif kind == "text":
                 await echo_text(client, clock_input, message)
             elif sfx is not None and kind == "sfx":
                 await sfx.submit(client, message)
-            elif audio_enabled and kind == "audio":
+            elif audio and kind == "audio":
                 enabled = message.get("enabled")
                 stream_id = message.get("id")
                 if type(enabled) is not bool:
@@ -220,15 +205,18 @@ async def receive_clock_input(client, clock_input, params, sfx):
             await asyncio.gather(audio_task, return_exceptions=True)
 
 
-async def stream_clock(client, sfx=None):
+async def stream_clock(client, *, audio, sfx=None):
     clock_input = ClockInput()
-    params = parse_qs(urlsplit(client.request.path).query)
-    if params.get("sfx") != ["1"]:
-        sfx = None
+    features = ["keys", "text"]
+    if audio:
+        features.append("audio")
+    if sfx is not None:
+        features.append("sfx")
+    await client.send(
+        stream_header("Time", first_frame_timeout=5, frame_timeout=5, features=features)
+    )
     async with asyncio.TaskGroup() as tasks:
-        reader = tasks.create_task(
-            receive_clock_input(client, clock_input, params, sfx)
-        )
+        reader = tasks.create_task(receive_clock_input(client, clock_input, audio, sfx))
         try:
             await stream_av1(
                 client,

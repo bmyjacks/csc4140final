@@ -18,6 +18,36 @@ to create the SGLang environment and install its dependencies.
 Use `lingbot`, `vlm`, `sfx`, or `all` to select weights to pull from S3.
 Extra arguments go to Ansible, e.g. `bash scripts/pull-models.sh all --list-tasks`.
 
+## Run LingBot in the spaceship
+
+From the laptop, use the `aws-gpu` SSH alias to reach a prepared host with
+LingBot weights, GPU 0 free, and FFmpeg with `libaom-av1`. The model and
+relay use `/opt/dlami/nvme/csc4140-venv`. The relay needs `msgspec`, Pillow
+and `websockets` as specified in [pyproject.toml](../pyproject.toml).
+
+Copy the server files from the current Git commit to
+`/opt/dlami/nvme/work/lingbot-relay`:
+
+```sh
+bash scripts/ec2-lingbot.sh sync
+```
+
+Run each command below in a separate laptop terminal. Wait for the model
+to listen on port `30000` before opening the viewer. Skip `model` if LingBot
+is already running there.
+
+```sh
+bash scripts/ec2-lingbot.sh model
+bash scripts/ec2-lingbot.sh relay
+bash scripts/ec2-client.sh
+```
+
+Open [the spaceship](http://127.0.0.1:8080/) in one tab. Connecting starts
+generation. **Frame debug → World source** should read **LingBot**. The
+ship renders locally while the relay streams AV1 through port `8765`.
+The relay accepts one viewer or probe at a time. Close the tab to end
+generation and press Ctrl-C in each terminal to stop the services you started.
+
 ## Start both tunnels and the local viewer
 
 The scripts use the `aws-gpu` alias in `~/.ssh/config` for the hostname,

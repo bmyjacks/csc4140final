@@ -94,7 +94,11 @@ use the environments set up by their existing launch instructions.
 ## Test the frame relay locally
 
 Start the [browser viewer](client/README.md) and open
-<http://127.0.0.1:8080>. It shows **NO FRAMES** while the relay is down.
+<http://127.0.0.1:8080>. It shows **DISCONNECTED** while the relay is down.
+Choose the World Source when starting the relay with `--mode time` or
+`--mode lingbot`. Both use the same viewer and [AV1 protocol](client/README.md#browser-facing-protocol).
+Update the relay, viewer, and probe together: `av1-v2` replaces the earlier
+source-specific handshakes.
 Use a browser with AV1 WebCodecs support, such as recent Chrome. With
 `ffmpeg` and its `libaom-av1` encoder on `PATH`, start clock mode in a second
 terminal:
@@ -163,6 +167,9 @@ and `--ws-url ws://127.0.0.1:30010/v1/realtime_video/generate` to the relay.
 The relay encodes raw RGB24 with the same FFmpeg AV1 settings as clock mode.
 
 ## Run the same relay on EC2
+
+For the spaceship demo, use the [LingBot launch commands from your laptop](scripts/README.md#run-lingbot-in-the-spaceship).
+The viewer detects the relay mode automatically.
 
 From a checkout under `/opt/dlami/nvme/work/` on EC2, run the relay in
 `--mode time` for the clock test. For live generation, start LingBot on EC2

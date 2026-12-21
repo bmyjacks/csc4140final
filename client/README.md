@@ -7,8 +7,8 @@ uv run python -m http.server 8080 --bind 127.0.0.1 --directory client/src/client
 ```
 
 Open <http://127.0.0.1:8080> in a WebGPU-capable browser. The viewer shows
-**NO FRAMES** until the [central relay](../README.md#test-the-frame-relay-locally)
-delivers a frame. The viewer retries automatically and defaults to
+**DISCONNECTED** while the [central relay](../README.md#test-the-frame-relay-locally)
+is offline. The viewer retries automatically and defaults to
 `ws://127.0.0.1:8765/frames` on local HTTP, or `/frames` on the page's origin
 when hosted. Use `?frames=ws://127.0.0.1:8767/frames` to select another endpoint,
 such as the SFX test relay. If you change the viewer's HTTP port, pass
@@ -16,7 +16,16 @@ its origin to the relay with `--origin`, for example
 `--origin http://127.0.0.1:8081`. Player State still needs its own feed at
 `/player-state` on the viewer's origin.
 
-## Spaceship window
+## Spaceship windows
+
+Start [LingBot on EC2](../scripts/README.md#run-lingbot-in-the-spaceship)
+or [test with dummy frames](../README.md#test-lingbot-mode-with-dummy-frames).
+Select the World Source at relay startup with `--mode lingbot` or `--mode time`.
+**Frame debug → World source** displays the name the relay sends. Both
+sources use the same glass projection. In LingBot mode,
+**Input debug → Relay input** reads **Local only**. You can explore during
+startup and between batches; the glass holds the last available frame.
+The relay scripts the exterior camera independently of your movement.
 
 The viewer loads Three.js 0.183.2 from jsDelivr, so the first load needs
 internet access. No npm install or build step is required. Use `three/webgpu`
@@ -52,7 +61,8 @@ and negative Z points toward the window.
 
 Start behind the pilot seat. Turn around to find the automatic bridge
 hatch, then follow the corridor to the facing lounge and equipment room
-hatches. A 0.32 m sphere slides against simplified walls and furniture.
+hatches. Turn left into the crew lounge to see the round porthole above
+the sofa. A 0.32 m sphere slides against simplified walls and furniture.
 Contact cancels velocity into the surface and preserves drift along it.
 Small details and decorations have no individual colliders.
 
@@ -69,20 +79,26 @@ with FFmpeg on `PATH`:
 uv run python -m server.relay --mode time
 ```
 
-Look for **LIVE FRAMES** and a moving clock. Press WASD and compare the keys
-in the window with **Input debug**. Collapse the debug
+Look for **STREAMING** and a moving clock. Fly into the lounge and approach
+the porthole at about 2 m above the deck. The clock should still be advancing
+and readable left to right. Press WASD and compare the keys in the window
+with **Input debug**. Collapse the debug
 panels for an unobstructed view. **HUD OFFLINE** is expected without a
 Player State feed. Stop the relay and check that flight continues with
 the last image in the window. Restart the relay to resume playback.
 
 ### Exterior projection
 
-In free exploration the glass shader samples the same AV1 stream for both
-world sources. Each ray from the eye through the glass selects a direction
-in ship coordinates. The camera has a 54° vertical field of view. The source
-is assumed to cover 90° horizontally and is aimed 10° above the ship's
-forward axis to clear the helm. **Magenta** marks directions outside the
-source image. The stream has no depth, so the exterior is treated as distant.
+In free exploration both windows share one continuously updated video texture
+in LingBot and Time modes. Each ray from the eye through the glass selects
+a direction relative to that window. The bridge looks forward (−Z), tilted
+10° up to clear the helm. The lounge looks level toward +X, with +Z to the
+right. The same landmark can appear ahead in both rooms. The automatic
+hatches keep the two views separate at normal flight speeds.
+
+The camera has a 54° vertical field of view. Each window assumes 90° of
+horizontal source coverage. **Magenta** marks directions outside the source
+image. The stream has no depth, so the exterior is treated as distant.
 Cabin movement never changes LingBot's location.
 
 The viewer uses WebGPU bicubic filtering when enlarging the video.
@@ -92,15 +108,16 @@ source resolution.
 
 ### Spaceship model
 
-The viewer loads `client/art/spaceship.glb` from `redesign/spaceship-exploration`
+The viewer loads `client/art/spaceship.glb` from `redesign/spaceship-exploration` (`152ea3b`)
 via a relative symlink in `client/src/client/web`. If deploying only the web
 directory, copy the target file to `spaceship.glb` in the deployment output.
 The GLB is about 51 MB and includes its textures.
 
-Keep the model at unit scale, with `WindowGlass` and `WindowFrame` separate.
-The viewer replaces only the glass material, combining the projected video
-with tint and reflection in TSL. The surrounding frame and instruments occlude
-the video. See the [model handoff](art/HANDOFF.md) for coordinates and the
+Keep the model at unit scale, with the glass nodes (`WindowGlass` and
+`LoungeGlass`) separate from `WindowFrame` and `LoungeWindowFrame`. The
+viewer replaces the glass materials and draws the bridge image behind the
+two wings so they occlude it at oblique angles. The pilot and bridge presets
+still fit the crop to the original bridge opening. See the
 [texture credits](src/client/web/cockpit/maps/SOURCES.md) for asset sources.
 
 ## Debug panels
@@ -130,9 +147,46 @@ for HTTPS.
 | `/frames`       | Both modes send ordered AV1 chunks. Clock mode can interleave test audio packets and SFX clips. Binary messages can be up to 8 MiB.                 |
 | `/player-state` | One complete JSON snapshot per text message. Send a snapshot on connect and repeat it at least once per second, even if the values haven't changed. |
 
-For the keyboard round-trip test, the viewer adds `clock-input=1` to the
-frame WebSocket query. Only time mode replies with the text message
-`clock-input-v1`. After that reply, the viewer sends a text message such as
+### Frame feed
+
+Update the viewer, relay, and probe together. The `av1-v2` protocol replaces
+the source-specific handshakes and feature query parameters. The first
+message on `/frames` is one JSON text message, sent before video or optional
+channels start. Example:
+
+```json
+{
+  "type": "av1-v2",
+  "source": "Time",
+  "features": ["keys", "text", "audio"],
+  "firstFrameTimeoutMs": 5000,
+  "frameTimeoutMs": 5000
+}
+```
+
+`source` is a nonempty display name. The viewer enables only the features
+listed in `features` that it understands. A video-only source sends `[]`.
+Timeouts are positive integer milliseconds, up to 2,147,483,647. Time uses
+5 seconds for both. LingBot allows 10 minutes for its first frame and
+60 seconds between frames thereafter.
+
+**PENDING** means the viewer is waiting for the first frame or the relay
+sent `{"type":"pending"}` during a gap. LingBot sends this message after
+a one-second batch gap. It does not extend the video timeout. Playback
+returns to **STREAMING** on the next decoded frame. On timeout or connection
+loss the viewer shows **DISCONNECTED** and retries immediately, then backs
+off on repeated failures. Both windows retain the last frame while waiting.
+
+Video uses 8-bit AV1 Main profile (`av01.0.04M.08`) at 832×480. Each video
+packet starts with a one-byte keyframe flag (1 for key, 0 for delta) and an
+unsigned 64-bit little-endian presentation timestamp in microseconds, followed
+by one AV1 temporal unit. The viewer decodes chunks in order with WebCodecs
+and draws them with WebGPU. On decode errors or excessive backlog it reconnects
+and starts from the new connection's first keyframe.
+
+### Optional channels
+
+With `keys` enabled, the viewer sends a text message such as
 `{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.
 Time mode draws the last five presses for that connection into the streamed
 frames.
@@ -149,8 +203,7 @@ longer messages; the full echo stays in Input debug. Typing in the message
 box does not send WASD input. A disconnect or missing echo leaves the draft
 in place for a manual retry.
 
-The viewer adds `clock-text=1` to the same `/frames` WebSocket query. Time mode
-announces the channel with `clock-text-v1`. The client can then send
+With `text` enabled, the client can send
 `{"type":"text","id":1,"text":"Hello"}` as a WebSocket text message. The ID is
 a positive JavaScript-safe integer; the message must contain non-blank text
 up to 1,000 UTF-8 bytes. The relay returns either
@@ -158,35 +211,8 @@ up to 1,000 UTF-8 bytes. The relay returns either
 same ID and a `message` explaining a validation failure. LingBot mode does
 not announce the text channel.
 
-```json
-{ "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }
-```
-
-HP and Stamina are finite numbers between zero and their respective positive
-maxima. Player Level is a positive integer. If the frame feed closes, the viewer
-preserves the last frame and reconnects. The independent Player State feed
-retries after five seconds of silence. Before the first valid
-snapshot, the HUD shows placeholders.
-
-LingBot announces `lingbot-av1-v1` immediately. **Frame debug** shows
-**PENDING** while waiting up to 10 minutes for the first frame, including
-cold-start JIT compilation. During playback the viewer shows **STREAMING**
-and holds the last frame across batch gaps. If a gap lasts more than one
-second, the relay sends `lingbot-batch-end` and the viewer shows **PENDING**.
-After playback starts, the timeout is 60 seconds without video. On timeout
-or connection loss, the viewer shows **DISCONNECTED** and retries immediately. Repeated
-failures use a retry delay.
-
-Clock mode announces `clock-av1-v1`. Both modes use 8-bit AV1 Main profile
-(`av01.0.04M.08`) at 832×480. Each binary message starts with a one-byte
-keyframe flag (1 for key, 0 for delta) and an unsigned 64-bit little-endian
-presentation timestamp in microseconds, followed by one AV1 temporal unit.
-The viewer decodes chunks in order with WebCodecs and draws them with WebGPU.
-On decode errors or excessive decode backlog, it reconnects and starts from
-the new connection's first keyframe.
-
-For audio, the viewer adds `clock-audio=1` to the `/frames` query. Clock mode
-announces `clock-audio-v1`. The browser starts a stream with
+Time advertises `audio` when FFmpeg supports `libopus`. The browser starts
+a stream with
 `{"type":"audio","id":1,"enabled":true}` and stops it with
 `{"type":"audio","enabled":false}`. The stream ID is a nonzero unsigned
 32-bit integer chosen by the browser. Each audio binary message starts with
@@ -203,11 +229,21 @@ when ready and mutes the noise and ticking only while the clip plays. The
 prompt stays in the field for a manual retry; requests are never replayed
 automatically after a disconnect.
 
-The viewer adds `sfx=1` to the `/frames` query; a configured clock relay
-announces `sfx-v1`. The browser sends
+With `sfx` enabled, the browser sends
 `{"type":"sfx","id":1,"prompt":"Heavy stone door grinding open"}`. The ID must
 be a nonzero unsigned 32-bit integer and the prompt must contain non-blank
 text of at most 1,000 Unicode code points. A success is one binary message:
 tag byte `3`, the request ID as a little-endian unsigned 32-bit integer,
 then the complete Ogg Opus clip (up to 128 KiB). Invalid, busy, and failed
 requests return a `sfx-error` JSON object with the request `id` and a `message`.
+
+### Player State
+
+```json
+{ "hp": 82, "maxHp": 100, "stamina": 64, "maxStamina": 100, "playerLevel": 3 }
+```
+
+HP and Stamina are finite numbers between zero and their respective positive
+maxima. Player Level is a positive integer. The independent Player State feed
+retries after five seconds of silence. Before the first valid snapshot, the
+HUD shows placeholders.

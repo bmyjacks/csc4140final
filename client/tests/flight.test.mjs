@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { bindDoors, tickDoors } from "../src/client/web/cockpit/layout.js";
-import { advance } from "../src/client/web/cockpit/motion.js";
+import {
+  bindDoors,
+  radius,
+  tickDoors,
+} from "../src/client/web/cockpit/layout.js";
+import { advance, maxSpeed } from "../src/client/web/cockpit/motion.js";
 
 const idle = { x: 0, y: 0, z: 0 };
 const right = { x: 1, y: 0, z: 0 };
@@ -78,6 +82,53 @@ test("all rooms are reachable, and hatches close behind the player", () => {
   assert.equal(doors[1].fraction, 0);
   travel(0, 0, 10);
   assert.ok(p.z < 17.6);
+});
+
+test("bridge and lounge hatches never open together at maximum speed", () => {
+  // Give each sensor its closest possible X at every Z. This lets the
+  // first door stay open as long as possible and the second open early.
+  for (const direction of [1, -1]) {
+    for (const dt of [0.1, 1 / 60]) {
+      const { doors } = setup();
+      const pair = doors.slice(0, 2);
+      if (direction < 0) pair.reverse();
+      const [from, to] = pair;
+      const eye = { x: from.center.x, y: 1.81, z: from.center.z };
+      tickDoors(pair, eye, 1);
+      assert.equal(from.fraction, 1);
+      while ((to.center.z - eye.z) * direction > 0) {
+        eye.z += direction * maxSpeed * dt;
+        for (const door of pair) {
+          eye.x = door.center.x;
+          tickDoors([door], eye, dt);
+        }
+        assert.ok(from.fraction === 0 || to.fraction === 0);
+      }
+      assert.equal(to.fraction, 1);
+    }
+  }
+});
+
+test("the lounge porthole stops flight above the sofa", () => {
+  const { p, travel } = setup();
+  const [x, y, z] = nodes.find((n) => n.name === "LoungeGlass").translation;
+  travel(0, y - p.y, z - p.z);
+  travel(x + 1, 0, 0);
+  assert.ok(p.x > x - 0.5 && p.x <= x - radius);
+  near(p.y, y);
+  near(p.z, z);
+});
+
+test("both instrument cabinets support the player below the bridge window", () => {
+  for (const side of [-1, 1]) {
+    const { p, travel } = setup();
+    travel(0, 0.6, 0);
+    travel(side * 2.17, 0, 0);
+    travel(0, 0, -4.03 - p.z);
+    near(p.z, -4.03);
+    travel(0, -3, 0);
+    near(p.y, 0.763 + radius);
+  }
 });
 
 test("floor, ceiling and lintel bound vertical motion", () => {

@@ -9,7 +9,6 @@ from struct import Struct
 from websockets.exceptions import ConnectionClosed
 
 LOG = logging.getLogger(__name__)
-CONFIG = "clock-audio-v1"
 PACKET_HEADER = Struct("<BII")  # Audio tag, stream ID, and 20 ms packet index.
 AUDIO_TAG = 2
 PACKET_INTERVAL = 0.02

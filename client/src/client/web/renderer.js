@@ -14,7 +14,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { glassMaterial, loadCabin } from "./cabin.js";
+import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js";
 import { bridgePose, createFlight } from "./cockpit/flight.js";
 import { createHud } from "./hud.js";
 
@@ -24,8 +24,7 @@ const cameraFov = 54;
 // moves. With a level source the center of the image sits behind the seat.
 const sourcePitch = THREE.MathUtils.degToRad(10);
 
-function exteriorRay() {
-  const d = positionWorld.sub(cameraPosition);
+function bridgeRay(d) {
   const c = Math.cos(sourcePitch);
   const s = Math.sin(sourcePitch);
   return vec3(d.x, d.y.mul(c).add(d.z.mul(s)), d.z.mul(c).sub(d.y.mul(s)));
@@ -105,16 +104,16 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   const maxSize = device.limits.maxTextureDimension2D;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c1017);
-  const { ship, glass } = await loadCabin(scene);
+  const { ship, bridge, lounge } = await loadCabin(scene);
   const camera = new THREE.PerspectiveCamera(cameraFov, 1, 0.05, 40);
   const fixed = view === "pilot" || view === "bridge";
   bridgePose(camera);
   if (view === "pilot") {
     camera.position.set(0, 1.96, -2.45);
-    camera.lookAt(glass.getWorldPosition(new THREE.Vector3()));
+    camera.lookAt(bridge.getWorldPosition(new THREE.Vector3()));
   }
   const flight = fixed ? null : createFlight(camera, ship);
-  const opening = fixed ? projectOpening(camera, glass) : null;
+  const opening = fixed ? projectOpening(camera, bridge) : null;
   const size = opening?.getSize(new THREE.Vector2());
   const minViewHeight =
     view === "pilot"
@@ -131,35 +130,34 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   const map = texture(image);
   const ready = uniform(false);
   const focal = uniform(new THREE.Vector2());
-  // The GLB and source share ship coordinates (+Y up, -Z forward).
-  // Only ray direction matters for a distant world. Fixed views retain the
-  // original centered crop for comparing video and inspecting the clock.
-  const ray = fixed ? positionView : exteriorRay();
-  let slopes = ray.xy.div(max(ray.z.negate(), 0.0001));
-  if (fixed) slopes = slopes.sub(vec2(opening.getCenter(new THREE.Vector2())));
-  const coords = slopes.mul(focal).add(0.5);
-  const outside = ray.z
-    .greaterThanEqual(0)
-    .or(coords.lessThan(0).any())
-    .or(coords.greaterThan(1).any());
-  const exterior = Fn(() => {
-    const sample = map.sample(coords).level(0);
-    if (!bicubic) return sample;
-    const footprint = fwidth(coords.mul(vec2(map.size())));
-    const result = vec4().toVar();
-    If(max(footprint.x, footprint.y).lessThan(1), () => {
-      result.assign(sampleBicubic(map, coords));
-    }).Else(() => {
-      result.assign(sample);
-    });
-    return result;
-  })();
-  glass.material.dispose();
-  glass.material = glassMaterial(
-    glass,
-    ready.select(exterior.rgb, color(0x0c1017)),
-    outside,
-  );
+  function project(ray, crop) {
+    let slopes = ray.xy.div(max(ray.z.negate(), 0.0001));
+    if (crop) slopes = slopes.sub(vec2(crop.getCenter(new THREE.Vector2())));
+    const coords = slopes.mul(focal).add(0.5);
+    const outside = ray.z
+      .greaterThanEqual(0)
+      .or(coords.lessThan(0).any())
+      .or(coords.greaterThan(1).any());
+    const video = Fn(() => {
+      const sample = map.sample(coords).level(0);
+      if (!bicubic) return sample;
+      const footprint = fwidth(coords.mul(vec2(map.size())));
+      const result = vec4().toVar();
+      If(max(footprint.x, footprint.y).lessThan(1), () => {
+        result.assign(sampleBicubic(map, coords));
+      }).Else(() => {
+        result.assign(sample);
+      });
+      return result;
+    })();
+    return { exterior: ready.select(video.rgb, color(0x0c1017)), outside };
+  }
+
+  // Both panes sample one texture. Looking out of the lounge, +X is forward
+  // and +Z is right. The fixed camera presets only frame the bridge.
+  const d = positionWorld.sub(cameraPosition);
+  setBridgeGlass(bridge, project(fixed ? positionView : bridgeRay(d), opening));
+  setLoungeGlass(lounge, project(vec3(d.z, d.y, d.x.negate())));
   // Warm up the aft materials before the first turn through the bridge hatch.
   if (flight) {
     scene.updateMatrixWorld(true);

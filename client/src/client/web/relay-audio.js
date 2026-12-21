@@ -130,24 +130,18 @@ export function createRelayAudio(panel) {
     }
   });
 
-  function receive(data, send) {
-    if (data === "clock-audio-v1") {
-      sender = send;
-      panel.hidden = false;
-      updateButton();
-      status.textContent = supported
-        ? "Sound off."
-        : "Opus playback is unavailable.";
-      start();
-      return true;
-    }
+  function connect(send) {
+    sender = send;
+    panel.hidden = false;
+    updateButton();
+    status.textContent = supported
+      ? "Sound off."
+      : "Opus playback is unavailable.";
+    start();
+  }
+
+  function receive(message) {
     if (!stream) return false;
-    let message;
-    try {
-      message = JSON.parse(data);
-    } catch {
-      return false;
-    }
     if (message?.type !== "audio-error" || message.id !== stream.id)
       return false;
     stop("The relay could not encode Opus.");
@@ -198,6 +192,7 @@ export function createRelayAudio(panel) {
 
   function disconnect(dispose = false) {
     sender = undefined;
+    panel.hidden = true;
     if (dispose) {
       stop("Sound unavailable.");
       return;
@@ -207,5 +202,12 @@ export function createRelayAudio(panel) {
     status.textContent = "Relay disconnected.";
   }
 
-  return { receive, receivePacket, sample, disconnect, setBackgroundMuted };
+  return {
+    connect,
+    receive,
+    receivePacket,
+    sample,
+    disconnect,
+    setBackgroundMuted,
+  };
 }

@@ -14,7 +14,6 @@ from websockets.exceptions import ConnectionClosed
 from .audio import OPUS_OPTIONS
 
 LOG = logging.getLogger(__name__)
-CONFIG = "sfx-v1"
 CLIP_TAG = 3
 CLIP_HEADER = Struct("<BI")  # Clip tag and request ID.
 MAX_WAV_SIZE = 2 * 1024 * 1024

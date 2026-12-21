@@ -1,14 +1,14 @@
 """Encode RGB24 with FFmpeg and relay individual AV1 temporal units."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager, suppress
 from struct import Struct
 
 from server.lingbot.protocol import FPS, SIZE
 
-CONFIG = "clock-av1-v1"
-LINGBOT_CONFIG = "lingbot-av1-v1"
-BATCH_END = "lingbot-batch-end"
+STREAM_TYPE = "av1-v2"
+PENDING = json.dumps({"type": "pending"})
 CHUNK_HEADER = Struct("<BQ")  # Keyframe flag, then presentation time in µs.
 IVF_PACKET = Struct("<IQ")  # Payload size and timestamp in IVF time-base units.
 MAX_CHUNK_SIZE = 8 * 1024 * 1024
@@ -19,7 +19,7 @@ FFMPEG = (
     "-loglevel",
     "error",
     "-nostdin",
-    # Clock frames enter as packed RGB at the target frame rate.
+    # Both sources supply packed RGB at the target frame rate.
     "-f",
     "rawvideo",
     "-pixel_format",
@@ -67,6 +67,19 @@ FFMPEG = (
 )
 
 
+def stream_header(source, *, first_frame_timeout, frame_timeout, features=()):
+    """First message on /frames. The source name is only a display label."""
+    return json.dumps(
+        {
+            "type": STREAM_TYPE,
+            "source": source,
+            "features": list(features),
+            "firstFrameTimeoutMs": first_frame_timeout * 1000,
+            "frameTimeoutMs": frame_timeout * 1000,
+        }
+    )
+
+
 def is_keyframe(payload: bytes) -> bool:
     """libaom begins its realtime keyframes with an AV1 sequence header."""
     # Skip the optional empty temporal delimiter before inspecting the OBU type.
@@ -99,7 +112,6 @@ async def send_packet(client, stdout, time_base):
 
 async def send_chunks(client, stdout):
     time_base = await read_time_base(stdout)
-    await client.send(CONFIG)
     while True:
         await send_packet(client, stdout, time_base)
 

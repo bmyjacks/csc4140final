@@ -30,7 +30,7 @@ from server.lingbot.protocol import (
     split_rgb_batch,
 )
 
-from .av1 import BATCH_END, LINGBOT_CONFIG, open_encoder, read_time_base, send_packet
+from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_header
 from .clock import stream_clock
 from .sfx import SfxRelay
 
@@ -62,7 +62,13 @@ async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
 
 async def relay_frames(client, ws_url, request, chunks):
     loop = asyncio.get_running_loop()
-    await client.send(LINGBOT_CONFIG)
+    await client.send(
+        stream_header(
+            "LingBot",
+            first_frame_timeout=COLD_START_TIMEOUT,
+            frame_timeout=BATCH_TIMEOUT,
+        )
+    )
     async with (
         connect(
             ws_url,
@@ -104,7 +110,7 @@ async def relay_frames(client, ws_url, request, chunks):
                     # Suppress brief batch gaps without delaying the next frame.
                     done, _ = await asyncio.wait([pending], timeout=1)
                     if not done:
-                        await client.send(BATCH_END)
+                        await client.send(PENDING)
         finally:
             if pending:
                 pending.cancel()
@@ -209,7 +215,7 @@ def main():
         handler = lingbot_handler(args.ws_url, request, args.chunks)
         source = f"LingBot at {args.ws_url}, AV1"
     else:
-        handler = stream_clock
+        sfx = None
         if args.sfx_url is not None:
             try:
                 endpoint = urlsplit(args.sfx_url)
@@ -219,7 +225,8 @@ def main():
                 parser.error("--sfx-url must be an absolute HTTP(S) URL")
             if "libopus" not in encoders.split():
                 parser.error("SFX output requires ffmpeg with the libopus encoder")
-            handler = partial(stream_clock, sfx=SfxRelay(args.sfx_url))
+            sfx = SfxRelay(args.sfx_url)
+        handler = partial(stream_clock, audio="libopus" in encoders, sfx=sfx)
         source = "UTC clock, AV1"
 
     logging.basicConfig(

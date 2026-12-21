@@ -2,7 +2,8 @@ const maxTextBytes = 1000;
 const echoTimeout = 5000;
 const encoder = new TextEncoder();
 
-export function createRelayText(form) {
+export function createRelayText(panel) {
+  const form = panel.querySelector("form");
   const input = form.querySelector("textarea");
   const button = form.querySelector("button");
   const status = form.querySelector("#relay-text-status");
@@ -22,11 +23,12 @@ export function createRelayText(form) {
 
   function disconnect() {
     send = undefined;
+    panel.hidden = true;
     retryNeeded ||= Boolean(pending);
     finish(
       retryNeeded
         ? "Text was not confirmed. Draft kept."
-        : "Requires a clock relay.",
+        : "Relay disconnected.",
     );
   }
 
@@ -59,26 +61,16 @@ export function createRelayText(form) {
     status.textContent = "Waiting for relay echo…";
   });
 
-  function receive(data, reply) {
-    if (data === "clock-text-v1") {
-      send = reply;
-      if (!pending) {
-        finish(
-          retryNeeded
-            ? "No confirmation. Select Send to retry."
-            : "Ready to send.",
-        );
-      }
-      return;
-    }
-    if (!pending) return;
-    let message;
-    try {
-      message = JSON.parse(data);
-    } catch {
-      return;
-    }
-    if (message?.id !== pending.id) return;
+  function connect(reply) {
+    send = reply;
+    panel.hidden = false;
+    finish(
+      retryNeeded ? "No confirmation. Select Send to retry." : "Ready to send.",
+    );
+  }
+
+  function receive(message) {
+    if (!pending || message?.id !== pending.id) return;
     if (message.type === "text-error" && typeof message.message === "string") {
       finish(message.message);
     } else if (message.type === "text-echo" && message.text === pending.text) {
@@ -90,5 +82,5 @@ export function createRelayText(form) {
     }
   }
 
-  return { receive, disconnect };
+  return { connect, receive, disconnect };
 }

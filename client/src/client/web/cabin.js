@@ -1,15 +1,24 @@
 import * as THREE from "three/webgpu";
-import { abs, color, min, mix, positionLocal, smoothstep } from "three/tsl";
+import {
+  abs,
+  cameraPosition,
+  color,
+  float,
+  min,
+  mix,
+  modelPosition,
+  positionGeometry,
+  smoothstep,
+} from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lighting } from "./cockpit/lighting.js";
 
-export function glassMaterial(glass, exterior, outside) {
+function bridgeTint(glass, exterior) {
   const { x: width, y: height } = new THREE.Box3()
     .setFromObject(glass)
     .getSize(new THREE.Vector3());
-  const material = new THREE.MeshBasicNodeMaterial();
   // The upper corners of the ship's octagonal opening are cut more deeply.
-  const p = positionLocal.xy;
+  const p = positionGeometry.xy;
   const dx = abs(p.x)
     .negate()
     .add(width / 2);
@@ -27,21 +36,48 @@ export function glassMaterial(glass, exterior, outside) {
     .mul(smoothstep(0.52, 0.78, abs(p.x)).oneMinus());
   const tint = color(0x8eb6cf).add(edge.mul(0.25)).add(strip.mul(0.5));
   const opacity = edge.mul(0.105).add(strip.mul(0.06)).add(0.026);
+  return mix(exterior, tint, opacity);
+}
+
+export function setBridgeGlass(glass, { exterior, outside }) {
+  const material = new THREE.MeshBasicNodeMaterial();
+  // The GLB pane is translated, with local axes aligned to the ship. Push
+  // the opaque image behind the wings along each ray, preserving the outline.
+  const sight = positionGeometry.add(modelPosition).sub(cameraPosition);
+  material.positionNode = positionGeometry.add(
+    sight.mul(float(1.1).div(sight.z.negate().max(0.01))),
+  );
   material.colorNode = outside.select(
     color(0xff00ff),
-    mix(exterior.rgb, tint, opacity),
+    bridgeTint(glass, exterior),
   );
-  return material;
+  glass.material.dispose();
+  glass.material = material;
+}
+
+export function setLoungeGlass(glass, { exterior, outside }) {
+  const material = new THREE.MeshBasicNodeMaterial();
+  // The round opening has a 54 cm radius in the local ZY plane.
+  const rim = smoothstep(0.43, 0.54, positionGeometry.zy.length());
+  const tinted = mix(exterior, color(0x8eb6cf), rim.mul(0.105).add(0.026));
+  material.colorNode = outside.select(color(0xff00ff), tinted);
+  glass.material.dispose();
+  glass.material = material;
 }
 
 export async function loadCabin(scene) {
-  const url = new URL("./spaceship.glb", import.meta.url);
+  const url = new URL("./spaceship.glb?v=152ea3b", import.meta.url);
   const { scene: ship } = await new GLTFLoader().loadAsync(url.href);
-  const glass = ship.getObjectByName("WindowGlass");
-  if (!glass?.isMesh || !ship.getObjectByName("WindowFrame")) {
-    throw new Error("spaceship.glb must contain WindowGlass and WindowFrame.");
+  function pane(name, frame) {
+    const glass = ship.getObjectByName(name);
+    if (!glass?.isMesh || !ship.getObjectByName(frame)) {
+      throw new Error(`spaceship.glb must contain ${name} and ${frame}.`);
+    }
+    return glass;
   }
+  const bridge = pane("WindowGlass", "WindowFrame");
+  const lounge = pane("LoungeGlass", "LoungeWindowFrame");
   scene.add(ship);
   lighting(scene);
-  return { ship, glass };
+  return { ship, bridge, lounge };
 }

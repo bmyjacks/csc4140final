@@ -79,25 +79,19 @@ export function createRelaySfx(panel, setBackgroundMuted) {
     }
   }
 
-  function receive(data, send) {
-    if (data === "sfx-v1") {
-      sender = send;
-      panel.hidden = false;
-      updateButton();
-      if (!pending) {
-        status.textContent = supported
-          ? "Describe a short sound."
-          : "Audio playback is unavailable.";
-      }
-      return true;
+  function connect(send) {
+    sender = send;
+    panel.hidden = false;
+    updateButton();
+    if (!pending) {
+      status.textContent = supported
+        ? "Describe a short sound."
+        : "Audio playback is unavailable.";
     }
+  }
+
+  function receive(message) {
     if (!pending || pending.received) return false;
-    let message;
-    try {
-      message = JSON.parse(data);
-    } catch {
-      return false;
-    }
     if (message?.type !== "sfx-error" || message.id !== pending.id)
       return false;
     finish(
@@ -127,11 +121,12 @@ export function createRelaySfx(panel, setBackgroundMuted) {
 
   function disconnect(dispose = false) {
     sender = undefined;
+    panel.hidden = true;
     if (pending?.received && !dispose) return;
     finish(
       pending ? "Relay disconnected. Prompt kept." : "Relay disconnected.",
     );
   }
 
-  return { receive, receivePacket, disconnect };
+  return { connect, receive, receivePacket, disconnect };
 }

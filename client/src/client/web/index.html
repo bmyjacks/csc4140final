@@ -20,7 +20,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=inertia"></script>
+    <script type="module" src="/viewer.js?v=av1-v2"></script>
   </head>
   <body>
     <main>
@@ -56,15 +56,13 @@
             </dl>
           </div>
           <p id="flight-hint" role="status" hidden></p>
-          <details id="relay-text">
+          <details id="relay-text" hidden>
             <summary>Relay text</summary>
             <form id="relay-text-form" class="relay-form">
               <label for="relay-text-message">Message to relay</label>
               <textarea id="relay-text-message" rows="2"></textarea>
               <div class="relay-actions">
-                <p id="relay-text-status" role="status">
-                  Requires a clock relay.
-                </p>
+                <p id="relay-text-status" role="status">Relay disconnected.</p>
                 <button type="submit" disabled>Send</button>
               </div>
               <figure hidden>
@@ -89,10 +87,12 @@
           <summary>
             Frame debug
             <span id="frame-status" class="debug-summary-value" role="status"
-              >NO FRAMES</span
+              >PENDING</span
             >
           </summary>
           <dl>
+            <dt>World source</dt>
+            <dd id="world-source">—</dd>
             <dt>Local UTC</dt>
             <dd id="local-clock">—</dd>
             <dt>Relay</dt>
