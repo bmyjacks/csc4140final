@@ -15,12 +15,11 @@ export function steering(x, y) {
 
 // This is a local control signal. No camera actions or video transforms are
 // inferred from it by the viewer.
-export function bindHelm(canvas, stations, signal) {
+export function bindHelm(stations, signal) {
   const keys = new Set();
   const command = document.querySelector("#command");
   const axis = document.querySelector("#axis");
-  let drag,
-    active = false;
+  let active = false;
   function send(x, y) {
     const input = steering(x, y);
     stations.stick.update(input);
@@ -34,55 +33,14 @@ export function bindHelm(canvas, stations, signal) {
   }
   function neutral() {
     keys.clear();
-    if (drag && canvas.hasPointerCapture(drag.pointerId))
-      canvas.releasePointerCapture(drag.pointerId);
-    drag = null;
-    canvas.style.cursor = "";
     send(0, 0);
   }
   function keyboard() {
-    if (!drag)
-      send(
-        Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-        Number(keys.has("KeyW")) - Number(keys.has("KeyS")),
-      );
+    send(
+      Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
+      Number(keys.has("KeyW")) - Number(keys.has("KeyS")),
+    );
   }
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (!active || drag || e.button !== 0 || !stations.pick("stick", e))
-        return;
-      canvas.setPointerCapture(e.pointerId);
-      drag = e;
-      canvas.style.cursor = "grabbing";
-      send(0, 0);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointermove",
-    (e) => {
-      if (!active) return;
-      if (!drag) {
-        canvas.style.cursor = stations.pick("stick", e) ? "grab" : "";
-      } else if (drag.pointerId === e.pointerId) {
-        const span = Math.max(52, canvas.clientHeight * 0.14);
-        send(
-          (e.clientX - drag.clientX) / span,
-          (drag.clientY - e.clientY) / span,
-        );
-      }
-    },
-    { signal },
-  );
-  function release(e) {
-    if (e.pointerId !== drag?.pointerId) return;
-    drag = null;
-    canvas.style.cursor = "";
-    keyboard();
-  }
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-    canvas.addEventListener(type, release, { signal });
   window.addEventListener(
     "keyup",
     (e) => {

@@ -1,3 +1,5 @@
+import { photoAnalysis } from "./analysis.js";
+
 const pad = (n) => String(n).padStart(2, "0");
 const date = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
@@ -21,7 +23,7 @@ export function spreadStart(index, count) {
   return Math.floor(Math.min(last, Math.max(0, index)) / 2) * 2;
 }
 
-export function createBook(db) {
+export function createBook(db, announce) {
   const book = document.querySelector("#journal");
   const zoom = document.querySelector("#enlarged");
   const pages = book.querySelector("#spread");
@@ -31,12 +33,22 @@ export function createBook(db) {
     status = book.querySelector("#page-status");
   const error = book.querySelector("#book-error");
   const urls = [];
+  const visible = new Map();
+  const analysis = photoAnalysis(
+    db,
+    (id, caption) => {
+      if (id !== undefined) visible.get(id)?.(caption);
+      else for (const render of visible.values()) render();
+    },
+    announce,
+  );
   let ids = [],
     page = 0,
     revision = 0,
     follow = true,
     refreshOnClose = false;
   function release() {
+    visible.clear();
     for (const url of urls) URL.revokeObjectURL(url);
     urls.length = 0;
     pages.replaceChildren();
@@ -88,7 +100,32 @@ export function createBook(db) {
           " left";
     const meta = element("p", null, "view-detail");
     meta.append(element("span", record.viewpoint + " view"), detail);
-    caption.append(element("h2", record.name), meta);
+    const text = element("p", record.caption, "observation");
+    text.setAttribute("aria-live", "polite");
+    const controls = element("div", null, "analysis-controls");
+    const action = element("button");
+    const hint = element("span");
+    hint.id = `notice-${record.id}`;
+    hint.setAttribute("role", "status");
+    action.setAttribute("aria-describedby", hint.id);
+    action.onclick = () => analysis.analyze(record);
+    controls.append(action, hint);
+    function render(result) {
+      if (result) text.textContent = result;
+      text.hidden = !text.textContent;
+      const state = analysis.state(record.id);
+      action.disabled = !!state?.busy;
+      action.textContent =
+        state?.label ?? (text.hidden ? "Analyze with Qwen4" : "Analyze again");
+      hint.textContent = state?.error
+        ? `${state.error} Retry sends a copy to EC2.`
+        : state?.busy
+          ? "Qwen4 · EC2"
+          : "Sends a resized copy to EC2.";
+    }
+    visible.set(record.id, render);
+    render();
+    caption.append(element("h2", record.name), meta, text, controls);
     const folio = element("div", pad(number), "page-number");
     figure.append(top, print, caption, folio);
     return figure;

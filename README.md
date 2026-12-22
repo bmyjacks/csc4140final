@@ -5,8 +5,10 @@
 The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO
 6000 GPUs, using the AWS Deep Learning AMI (DLAMI) for Ubuntu, release 26.06.
 
-For initial testing, the LingBot World, Qwen4, and Stable Audio launchers
-all use GPU 0. Run their smoke tests one at a time.
+LingBot World, Qwen4 and Stable Audio all use GPU 0, including the
+[journal caption setup](scripts/README.md#run-photo-analysis-on-ec2).
+Run smoke tests one at a time. Check available GPU memory before starting
+multiple models together.
 
 ## Service ports
 
@@ -16,6 +18,7 @@ all use GPU 0. Run their smoke tests one at a time.
 | `30001` | Qwen4 vision-language model (VLM) | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
 | `30002` | Stable Audio 3 Small SFX          | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
 | `8765`  | LingBot frame relay               | Loopback WebSocket `/frames`; runs locally or on EC2.                                                                          |
+| `8766`  | Optional journal captions         | Loopback HTTP `POST /captions` on EC2, forwarded over SSH.                                                                     |
 
 ## Prepare the model host
 
@@ -97,6 +100,9 @@ Start the [browser viewer](client/README.md) and open
 <http://127.0.0.1:8080>. It shows **DISCONNECTED** while the relay is down.
 Click through Alice-01’s [photo survey briefing](client/README.md#photo-survey)
 or press Enter. **F** saves a photograph and **J** opens the journal.
+**P** freezes the exterior and mission clock while you explore the cabin.
+Choose **Analyze with Qwen4** on a journal entry to send a resized copy to
+EC2 for a [caption](client/README.md#photo-analysis). Saving alone stays local.
 Approach the central seat and press **Enter** to take the [manual helm](client/README.md#manual-helm).
 Each survey sector ends with a hyperspace jump. When the supernova alarm
 appears, follow the directions to the Equipment Room to deploy the shields.

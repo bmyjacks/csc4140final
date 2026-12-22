@@ -52,7 +52,31 @@ ship renders locally while the relay streams AV1 through port `8765`.
 The relay accepts one viewer or probe at a time. Close the tab to end
 generation and press Ctrl-C in each terminal to stop the services you started.
 
-## Start both tunnels and the local viewer
+## Run Photo Analysis on EC2
+
+Prepare the [Qwen4 weights](../README.md#prepare-the-model-host). Qwen4,
+LingBot and Stable Audio share GPU 0. Check free memory with `nvidia-smi -i 0`
+on EC2 before starting another model. Run `bash scripts/ec2-lingbot.sh sync` from a commit
+that includes `server/vlm/captions.py`. Start these in separate laptop
+terminals, waiting for Qwen4 to listen on EC2 port `30001` before testing:
+
+```sh
+bash scripts/ec2-lingbot.sh qwen
+bash scripts/ec2-lingbot.sh captions
+```
+
+`qwen` runs `bash server/vlm/launch.sh` on GPU 0.
+`captions` runs `python -m server.vlm.captions`
+from `/opt/dlami/nvme/work/lingbot-relay` using the relay environment. It
+accepts one request at a time on EC2 loopback port `8766`. Keep the model
+and caption service private. Only the caption endpoint needs forwarding.
+
+Start the viewer below. If an older client tunnel is running, restart it
+to add the caption forward. In **J → Analyze with Qwen4**, verify that the
+caption appears below the photograph. Stop either service to check **Retry**.
+This works with either World Source and existing entries during a video outage.
+
+## Start the tunnels and the local viewer
 
 The scripts use the `aws-gpu` alias in `~/.ssh/config` for the hostname,
 user, key and proxy settings. With the remote relay running, start the
@@ -63,13 +87,14 @@ bash scripts/ec2-client.sh
 ```
 
 For another host using your SSH configuration, use `bash scripts/ec2-client.sh --direct ubuntu@YOUR_HOST`.
-The script runs the viewer with `uv` and forwards both ports over one SSH
+The script runs the viewer with `uv` and forwards three loopback ports over one SSH
 connection. Open the link for the remote relay you're running:
 
 - [LingBot or clock](http://127.0.0.1:8080/) — local 8765 to remote 8765.
+- Optional photo analysis — local 8766 to remote 8766.
 - [SFX test](http://127.0.0.1:8080/?frames=ws://127.0.0.1:8767/frames) — local 8767 to remote 8767.
 
-Press Ctrl-C to stop the viewer and both forwards.
+Press Ctrl-C to stop the viewer and all forwards.
 
 ## Test time mode and SFX on EC2
 

@@ -20,8 +20,8 @@ its origin to the relay with `--origin`, for example
 Click Alice-01’s panel or the scene, or press **Enter**, to advance the five
 transmissions. **Begin survey** unlocks zero-gravity flight. The HUD shows
 your current compartment, the exterior feed status, the sector and its
-photo objective. Press **H** to hide or show the HUD. The photo and journal
-buttons and debug panels remain accessible.
+photo objective. Press **H** to hide or show the HUD. The pause, photo and
+journal buttons and debug panels remain accessible.
 
 After the briefing, face Alice-01 on the bridge within 3.35 m, including
 vertical distance. Press **Enter**, click her prompt or click the robot
@@ -44,17 +44,31 @@ if you still need a photo and announces the next sector at 5 seconds.
 The survey continues even if you miss a shot. Each visit starts at zero,
 including return visits to the same sector.
 
+### Exterior Pause
+
+Press **P** or click **Pause** during exploration, at the helm or mid-jump.
+Both windows, their lighting, the jump and the mission clocks hold. You
+can still fly around the cabin and read the journal. The shutter and
+steering are disabled. Close the journal to resume. The supernova
+emergency, briefing and mission report do not allow manual pause.
+
+Press **P** again or click **Resume** to return to the next live frame.
+Video decoding continues without replaying missed frames. Relay audio,
+effects and text stay live. The HUD timer shows **PAUSED** independently
+of the connection status. While paused, Frame debug can show **STREAMING**
+with zero displayed FPS and a rising frame age.
+
 ### Manual helm
 
 Fly within 1.65 m of the central pilot seat. Press **Enter**, click the
-seat or use **Take the helm**. Boarding stops drift. Drag the flight stick
-or use **WASD** to steer. The indicator shows direction and strength.
+seat or use **Take the helm**. Boarding stops drift. Use **WASD** to steer.
+The flight stick and indicator show your keyboard input.
 **F** records a Helm view. Press **Enter** or click **Leave helm** to return
 to your previous position and orientation at rest.
 
 Steering stays local. The viewer emits `helm-input` events on `window` with
 `detail` fields `active`, `x` (right), `y` (forward), `magnitude` (0–1) and
-`actions` (an array of WASD letters). The stick centers when released, on
+`actions` (an array of WASD letters). The stick centers on key release, on
 loss of focus, and when the journal opens. The Time relay can still echo
 physical key presses for diagnostics. Neither source uses these events to
 change the exterior camera.
@@ -100,10 +114,26 @@ or **Previous** and **Next** to turn pages. Click a photograph to enlarge
 it, then **Save image** to download it. **Esc** closes the enlarged view
 or the journal. Click the scene again to resume mouse control.
 
-Photos and metadata stay in this browser’s IndexedDB (`alice.exploration`,
+Original photos and metadata stay in this browser’s IndexedDB (`alice.exploration`,
 store `photos`). Reloading starts a fresh survey and keeps the journal on
 the same origin, including the port. Clearing site data removes the photos.
-The viewer does not upload them.
+Saving or opening a photo does not send it anywhere.
+
+### Photo Analysis
+
+With the [EC2 caption service](../scripts/README.md#run-photo-analysis-on-ec2)
+running, choose **Analyze with Qwen4** under a new or older entry. Each
+click sends a resized JPEG (up to 960 pixels on the long edge) through
+the SSH forward to EC2. The caption service processes it in memory and
+asks Qwen4 to describe the visible exterior in one English sentence.
+The request excludes the sector name and journal metadata.
+
+The journal saves the caption with the original entry. During the same
+flight and sector, the caption can also appear briefly on the HUD after
+you close the journal and Alice finishes speaking. Analysis does not affect
+sector credit. **Retry** or **Analyze again** sends a new copy. A failed
+request leaves any previous caption intact. The caption service accepts
+the viewer on `http://127.0.0.1:8080` or `http://localhost:8080`.
 
 The survey UI, journal, helm, jumps and emergency are adapted from `redesign/spaceship-exploration`
 (`152ea3b`). Share Tech Mono Latin comes from `@fontsource/share-tech-mono`
@@ -120,6 +150,12 @@ sources use the same glass projection. In LingBot mode,
 startup and between batches; the glass holds the last available frame.
 The relay scripts the exterior camera independently of your movement.
 
+The bridge and lounge pick up light from the same video. The viewer
+samples the center of the source up to eight times a second and smooths
+the color in linear light. The lighting holds between frames. Glass tint,
+magenta outside the source coverage and HUD graphics stay out of the
+measurement. Jump and emergency lighting take priority.
+
 The viewer loads Three.js 0.183.2 from jsDelivr, so the first load needs
 internet access. No npm install or build step is required. Use `three/webgpu`
 for Three.js classes and `three/tsl` for shaders. Keep all import map entries
@@ -132,17 +168,16 @@ After the briefing, click the scene to capture
 the mouse. In browsers that deny pointer lock, click to focus and drag with
 the left mouse button to look around. Press Escape to release the controls.
 
-| Control       | Action                                                        |
-| ------------- | ------------------------------------------------------------- |
-| W / S, A / D  | Thrust forward / backward, left / right                       |
-| Space / Shift | Thrust up / down relative to the player                       |
-| Mouse         | Yaw and pitch without a vertical limit                        |
-| Q / E         | Roll left / right                                             |
-| Hold X        | Brake to a stop, overriding thrust but allowing roll and look |
-| R             | Level the camera while keeping its horizontal heading         |
-| Home          | Return to the starting bridge pose at rest                    |
+| Control       | Action                                                |
+| ------------- | ----------------------------------------------------- |
+| W / S, A / D  | Thrust forward / backward, left / right               |
+| Space / Shift | Thrust up / down relative to the player               |
+| Mouse         | Look around with a level horizon                      |
+| Hold X        | Brake to a stop while looking around                  |
+| R             | Level the camera while keeping its horizontal heading |
+| Home          | Return to the starting bridge pose at rest            |
 
-Thrust follows the camera even when upside down. It adds 3.2 m/s² up to
+Thrust follows the camera. It adds 3.2 m/s² up to
 a total speed of 3.2 m/s, including diagonals. Release the keys to drift
 at constant velocity. Turning, leveling and pressing Escape preserve that
 velocity. Hold the opposite direction to slow down and reverse, or hold

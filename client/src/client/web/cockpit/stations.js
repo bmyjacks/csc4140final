@@ -1,6 +1,6 @@
 import * as T from "three/webgpu";
 import { flightStick } from "./stick.js";
-import { nearHelm } from "./helm.js";
+import { nearHelm } from "./helm.js?v=p3";
 import { canDeploy, consolePosition, waypoint } from "./storm.js";
 import { shieldConsole } from "./shield.js";
 
@@ -14,7 +14,6 @@ export function bindStations(ship, camera, flight, reduced) {
   ship.add(stick.base, display);
   const targets = {
     seat: ship.getObjectByName("seatCenter"),
-    stick: stick.base,
     shield: display,
   };
   const ray = new T.Raycaster();
@@ -80,7 +79,7 @@ export function bindStations(ship, camera, flight, reduced) {
       if (monitor) return;
       if (!this.occupied) return flight.tick(dt);
       const step = reduced.matches ? 1 : dt / 0.45;
-      // Keep the grip within reach even on portrait displays.
+      // Keep the grip visible even on portrait displays.
       pilot.rotation.set(
         -0.095,
         -Math.max(0, 0.19 - camera.aspect * 0.26),

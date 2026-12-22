@@ -15,7 +15,7 @@ The initial setting for a LingBot journey. It can share a name with a Sector, bu
 One image from the World Source at a moment in time.
 
 **Cabin Viewpoint**:
-The player's position and orientation relative to the spaceship, including roll. Moving the Cabin Viewpoint changes the view through a Window without moving the viewpoint in the outside world.
+The player's position, yaw and pitch relative to the spaceship. Moving the Cabin Viewpoint changes the view through a Window without moving the viewpoint in the outside world.
 
 **Cabin Movement**:
 The player's free movement inside the spaceship in zero gravity. Turning changes the direction of Thrust while preserving the player's existing motion relative to the ship.
@@ -39,6 +39,12 @@ _Avoid_: Screen, monitor
 **Exterior View**:
 The part of the outside world visible through a particular Window from the current Cabin Viewpoint. Each Window centers the same distant scene in its own direction, so a landmark can appear straight ahead through two differently oriented Windows.
 
+**Exterior Light**:
+The light cast into the bridge and crew lounge through their Windows. Its color and brightness follow the shared Scene Frame.
+
+**Exterior Pause**:
+A player-controlled hold on the displayed Scene Frame and mission clocks during exploration or a Hyperspace Jump. Cabin Movement continues, and resuming brings both Windows back to the live scene.
+
 **Source Field of View**:
 The range of directions covered by a Scene Frame. A sightline through a Window can fall outside this range.
 
@@ -46,7 +52,7 @@ The range of directions covered by a Scene Frame. A sightline through a Window c
 A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
 **Manual Helm**:
-The pilot seat and flight stick on the bridge. While seated, the player supplies local steering input with the stick or movement keys. The World Source continues its scripted Camera Actions.
+The pilot seat and flight stick on the bridge. While seated, the player steers locally with WASD. The stick displays that input. The World Source continues its scripted Camera Actions.
 
 **Alice-01**:
 The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
@@ -65,6 +71,9 @@ A single emergency during a Photo Survey. The player must activate the shields a
 
 **Exploration Journal**:
 The player's collection of saved survey photographs across flights. Each photograph belongs to the Sector and viewpoint at the moment of capture.
+
+**Photo Analysis**:
+A player-requested AI caption describing the scenery visible through a Window in a saved survey photograph. It belongs to that photograph in the Exploration Journal and has no effect on Sector credit.
 
 **Heads-Up Display (HUD)**:
 The overlay that shows the current Sector, photo objective, countdown, compartment and Exterior View status during the Photo Survey.

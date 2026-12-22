@@ -56,6 +56,19 @@ export function archive() {
       const [ids] = await transaction("readonly", (s) => [s.getAllKeys()]);
       return ids;
     },
+    async caption({ id, flight, sequence }, text) {
+      await transaction("readwrite", (s) => {
+        const get = s.get(id);
+        get.onsuccess = () => {
+          const photo = get.result;
+          if (!photo || photo.flight !== flight || photo.sequence !== sequence)
+            return s.transaction.abort();
+          photo.caption = text;
+          s.put(photo);
+        };
+        return [get];
+      });
+    },
     read(ids) {
       return transaction("readonly", (s) => ids.map((id) => s.get(id)));
     },

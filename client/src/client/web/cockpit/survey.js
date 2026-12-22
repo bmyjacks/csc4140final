@@ -1,5 +1,5 @@
-import { archive } from "../journal/archive.js";
-import { createBook } from "../journal/book.js";
+import { archive } from "../journal/archive.js?v=p2";
+import { createBook } from "../journal/book.js?v=p2";
 
 export function exposure(sector, viewpoint, flight, sequence) {
   return {
@@ -54,9 +54,11 @@ export function captureQueue(save, done, fail) {
   };
 }
 
-export function survey(notify) {
+export function survey(notify, announce) {
   const db = archive();
-  const book = createBook(db);
+  const book = createBook(db, (record, caption) => {
+    if (record.flight === flight) announce(record, caption);
+  });
   const flightId = () =>
     crypto.randomUUID?.() ??
     crypto.getRandomValues(new Uint32Array(4)).join("-");

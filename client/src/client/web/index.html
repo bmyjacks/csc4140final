@@ -14,9 +14,9 @@
     />
     <link rel="stylesheet" href="/style.css?v=survey" />
     <link rel="stylesheet" href="/cockpit/comms.css?v=alice" />
-    <link rel="stylesheet" href="/cockpit/flight.css" />
-    <link rel="stylesheet" href="/cockpit/navigation.css" />
-    <link rel="stylesheet" href="/journal/book.css" />
+    <link rel="stylesheet" href="/cockpit/flight.css?v=p2" />
+    <link rel="stylesheet" href="/cockpit/navigation.css?v=p2" />
+    <link rel="stylesheet" href="/journal/book.css?v=p2" />
     <script type="importmap">
       {
         "imports": {
@@ -31,7 +31,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=p1"></script>
+    <script type="module" src="/viewer.js?v=p3"></script>
   </head>
   <body>
     <main>
@@ -99,6 +99,13 @@
         <button id="restart" autofocus><kbd>Enter</kbd> Restart mission</button>
       </dialog>
       <nav id="tools" aria-label="Survey controls" hidden>
+        <button id="pause" aria-keyshortcuts="P" title="Pause exterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+            <path d="M6 4l14 8-14 8z" />
+          </svg>
+          <kbd>P</kbd><span id="pause-action">Pause</span>
+        </button>
         <button id="shutter" disabled aria-keyshortcuts="F">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path

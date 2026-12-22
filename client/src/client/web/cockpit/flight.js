@@ -3,7 +3,7 @@ import { bridgeHeading } from "./alice.js";
 import { bindDoors, tickDoors } from "./layout.js";
 import { advance } from "./motion.js";
 
-const rollSpeed = Math.PI / 2;
+const pitchLimit = Math.PI / 2 - 0.001;
 const sensitivity = 0.002;
 
 export function bridgePose(camera, heading = 0) {
@@ -20,28 +20,23 @@ export function createFlight(camera, ship) {
     Number(keys.has(positive)) - Number(keys.has(negative));
 
   function look(dx, dy) {
-    // Local rotations keep looking and strafing consistent even upside down.
-    camera.rotateY(-dx * sensitivity);
-    camera.rotateX(-dy * sensitivity);
-    camera.quaternion.normalize();
+    // Yaw around ship-up and stop just short of the vertical singularity.
+    const pitch = camera.rotation.x - dy * sensitivity;
+    camera.rotation.set(
+      Math.max(-pitchLimit, Math.min(pitchLimit, pitch)),
+      camera.rotation.y - dx * sensitivity,
+      0,
+      "YXZ",
+    );
   }
 
   function level() {
-    camera.getWorldDirection(direction);
-    let heading = Math.atan2(-direction.x, -direction.z);
-    if (Math.hypot(direction.x, direction.z) < 1e-6) {
-      // Looking vertically: recover heading from the local right axis.
-      direction.set(1, 0, 0).applyQuaternion(camera.quaternion);
-      heading = Math.atan2(-direction.z, direction.x);
-    }
-    camera.rotation.set(0, heading, 0);
+    camera.rotation.x = 0;
   }
 
   function tick(seconds) {
     const dt = Math.min(seconds, 0.1);
     tickDoors(doors, camera.position, dt);
-    const roll = axis("KeyQ", "KeyE");
-    if (roll) camera.rotateZ(roll * rollSpeed * dt).quaternion.normalize();
     const down = keys.has("ShiftLeft") || keys.has("ShiftRight");
     direction.set(
       axis("KeyD", "KeyA"),
@@ -72,8 +67,6 @@ const controls = new Set([
   "KeyA",
   "KeyS",
   "KeyD",
-  "KeyQ",
-  "KeyE",
   "Space",
   "ShiftLeft",
   "ShiftRight",
@@ -90,7 +83,7 @@ export function bindFlight(canvas, flight, hint, signal, interact, blocked) {
   const instructions =
     "Click to explore. WASD applies thrust. Hold X to brake.";
   const help =
-    "Space / Shift thrust up and down. Q / E roll. Hold X to brake. R levels. Home resets. Esc releases controls and keeps drift.";
+    "Space / Shift thrust up and down. Hold X to brake. R levels. Home resets. Esc releases controls and keeps drift.";
   const release = () => {
     flight.keys.clear();
     dragMode = false;

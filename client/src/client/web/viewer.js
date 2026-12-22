@@ -1,4 +1,5 @@
 import { connectFrames } from "./frame-feed.js";
+import { exterior } from "./cockpit/exterior.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
 import { createRelaySfx } from "./relay-sfx.js?v=2";
 import { createRelayText } from "./relay-text.js?v=2";
@@ -114,7 +115,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   for (const panel of document.querySelectorAll(".debug-panel"))
     panel.open = params.has("debug");
-  const { createRenderer } = await import("./renderer.js?v=p1");
+  const { createRenderer } = await import("./renderer.js?v=p3");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
@@ -126,11 +127,12 @@ async function start() {
     view: params.get("view"),
   });
   const feeds = new AbortController();
+  const sky = exterior();
   let updateFlightStats, hud;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p1");
+    const { createHud } = await import("./hud.js?v=p3");
     document.querySelector("#flight-hint").hidden = false;
-    hud = createHud(canvas, renderer, feeds.signal);
+    hud = createHud(canvas, renderer, feeds.signal, sky);
     updateFlightStats = flightStats(renderer.flight.velocity);
   }
   boot.hidden = true;
@@ -182,6 +184,10 @@ async function start() {
   }
 
   function presentFrame(frame, receivedAt) {
+    return sky.present(frame, receivedAt, upload);
+  }
+
+  function upload(frame, receivedAt) {
     const size = renderer.uploadFrame(frame);
     if (!size) return false;
     uploadedFrame = {

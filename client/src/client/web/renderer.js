@@ -16,9 +16,9 @@ import {
 } from "three/tsl";
 import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p1";
 import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
-import { bridgePose, createFlight } from "./cockpit/flight.js?v=p1";
-import { bindStations } from "./cockpit/stations.js";
-import { effects } from "./cockpit/effects.js";
+import { bridgePose, createFlight } from "./cockpit/flight.js?v=p3";
+import { bindStations } from "./cockpit/stations.js?v=p3";
+import { effects } from "./cockpit/effects.js?v=p2";
 import { compartmentAt } from "./cockpit/layout.js";
 
 const sourceHorizontalFov = 90;
@@ -236,6 +236,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     // Submit the copy now: the decoder closes the VideoFrame on return.
     renderer.initTexture(image);
     ready.value = true;
+    fx?.illuminate(frame);
     return { width, height };
   }
 

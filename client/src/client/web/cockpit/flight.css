@@ -136,6 +136,14 @@ header {
 #tools button + button {
   border-left: var(--edge);
 }
+#pause:not(.paused) path:last-child,
+#pause.paused path:first-child {
+  display: none;
+}
+#tools #pause.paused {
+  background: #86eaff20;
+  color: var(--ice);
+}
 #tools svg {
   width: 21px;
   height: 21px;
@@ -177,10 +185,15 @@ kbd {
   top: 40%;
   font: 16px var(--mono);
 }
+#toast.analysis {
+  max-width: min(78vw, 48ch);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 body:has(#tools:not([hidden])) #comms {
   bottom: 124px;
 }
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   header {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -199,6 +212,9 @@ body:has(#tools:not([hidden])) #comms {
   #location,
   #timer {
     min-width: 0;
+  }
+  #location {
+    justify-self: start;
   }
   #station {
     justify-self: end;
@@ -233,7 +249,7 @@ body:has(#tools:not([hidden])) #comms {
     padding: 6px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 540px) {
   #hints {
     display: none;
   }
@@ -244,6 +260,13 @@ body:has(#tools:not([hidden])) #comms {
   #location,
   #station {
     overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 350px) {
+  #tools button {
+    padding-inline: 5px;
+    gap: 3px;
+    font-size: 13px;
   }
 }
 @media (max-height: 430px) {

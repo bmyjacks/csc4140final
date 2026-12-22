@@ -310,6 +310,45 @@
 #spread p {
   margin: 0;
 }
+#spread .observation {
+  width: 100%;
+  max-height: 5.4em;
+  overflow: auto;
+  margin-top: 0.55em;
+  color: #e3f4ff;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.analysis-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  margin-top: 0.65em;
+  color: #a4c7dc;
+  font-size: 0.94em;
+}
+#journal .analysis-controls button {
+  padding: 0.55em 0.75em;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--ice);
+  white-space: nowrap;
+  background: #86eaff0b;
+}
+#journal .analysis-controls button:disabled {
+  color: #afc9d9;
+}
+@media (max-height: 500px), (max-width: 550px) {
+  #spread .observation,
+  .analysis-controls {
+    margin-top: 0.35em;
+    line-height: 1.2;
+  }
+  #journal .analysis-controls button {
+    padding: 0.5em;
+  }
+}
 .view-detail {
   flex-wrap: wrap;
   font-size: 0.94em;

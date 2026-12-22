@@ -3,6 +3,7 @@ set -euo pipefail
 
 forwards=(-N -T -o ExitOnForwardFailure=yes
 	-L 127.0.0.1:8765:127.0.0.1:8765
+	-L 127.0.0.1:8766:127.0.0.1:8766
 	-L 127.0.0.1:8767:127.0.0.1:8767)
 if [[ $# -eq 0 ]]; then
 	ssh_command=(bash scripts/ec2-gpu-ssh.sh "${forwards[@]}")

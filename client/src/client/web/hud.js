@@ -1,7 +1,7 @@
-import { bindFlight } from "./cockpit/flight.js?v=p1";
-import { survey } from "./cockpit/survey.js?v=p1";
+import { bindFlight } from "./cockpit/flight.js?v=p3";
+import { survey } from "./cockpit/survey.js?v=p2";
 import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p1";
-import { bindHelm } from "./cockpit/helm.js";
+import { bindHelm } from "./cockpit/helm.js?v=p3";
 import { emergencyPanel } from "./cockpit/emergency.js";
 
 const briefing = [
@@ -12,7 +12,7 @@ const briefing = [
   "I’ll save your photos in the Exploration Journal.\nPress J to open it.",
 ];
 
-export function createHud(canvas, renderer, signal) {
+export function createHud(canvas, renderer, signal, sky) {
   const $ = (id) => document.getElementById(id);
   const overlay = $("survey");
   const comms = $("comms");
@@ -21,6 +21,7 @@ export function createHud(canvas, renderer, signal) {
   const steps = $("steps");
   const toast = $("toast");
   const shutter = $("shutter");
+  const pause = $("pause");
   const journalButton = $("open-journal");
   const tools = $("tools");
   const helmControls = $("helm-controls");
@@ -31,21 +32,44 @@ export function createHud(canvas, renderer, signal) {
     stormPreview: options.get("storm") === "preview",
   });
   const stations = renderer.stations;
-  const helm = bindHelm(canvas, stations, signal);
+  const helm = bindHelm(stations, signal);
   const emergency = emergencyPanel(stations, signal, deploy, leaveMonitor);
   const failure = $("failure");
   const seat = $("helm");
   let hudHidden = false;
-  const log = survey(notify);
+  let analysis;
+  const log = survey(notify, (record, caption) => {
+    if (record.sector === trip.current.number && !trip.storm.active)
+      analysis = { sector: trip.current, caption };
+  });
   let line = 0;
   let status = "PENDING";
   let toastTimeout, messageTimeout;
 
-  function notify(text) {
+  function notify(text, isAnalysis = false) {
     clearTimeout(toastTimeout);
+    toast.classList.toggle("analysis", isAnalysis);
     toast.textContent = text;
     toast.hidden = false;
-    toastTimeout = setTimeout(() => (toast.hidden = true), 3000);
+    toastTimeout = setTimeout(
+      () => (toast.hidden = true),
+      isAnalysis ? 6500 : 3000,
+    );
+  }
+
+  function updateAnalysis() {
+    if (
+      trip.storm.active ||
+      trip.drive.active ||
+      analysis?.sector !== trip.current
+    )
+      analysis = null;
+    if (log.open || hudHidden || !comms.hidden || document.hidden) {
+      if (toast.classList.contains("analysis")) toast.hidden = true;
+    } else if (analysis && toast.hidden) {
+      notify(`Qwen4 · ${analysis.caption}`, true);
+      analysis = null;
+    }
   }
 
   function dismiss() {
@@ -97,11 +121,7 @@ export function createHud(canvas, renderer, signal) {
           return false;
         return deploy();
       }
-      if (
-        stations.nearby &&
-        (stations.pick("seat", event, locked) ||
-          stations.pick("stick", event, locked))
-      ) {
+      if (stations.nearby && stations.pick("seat", event, locked)) {
         toggleSeat();
         return true;
       }
@@ -130,7 +150,7 @@ export function createHud(canvas, renderer, signal) {
     stations.toggleSeat();
     if (stations.seated) {
       canvas.focus({ preventScroll: true });
-      notify("Drag the stick or use WASD · Local steering");
+      if (!sky.paused) notify("Use WASD · Local steering");
     } else resume();
   }
 
@@ -177,7 +197,7 @@ export function createHud(canvas, renderer, signal) {
     if (seat.disabled !== stations.moving) seat.disabled = stations.moving;
     label("drive", stations.seated ? "MANUAL HELM" : "ZERO GRAVITY");
     label("helm-action", stations.seated ? "Leave helm" : "Take the helm");
-    show($("signal"), stations.seated && !trip.drive.active);
+    show($("signal"), stations.seated && !trip.drive.active && sky.live);
     show($("hints"), !showHelm && !trip.drive.active);
     const position =
       !showHelm &&
@@ -196,7 +216,9 @@ export function createHud(canvas, renderer, signal) {
     if (log.open || line < briefing.length || failure.open) return;
     update();
     if (trip.drive.active || stations.moving || failure.open) return;
-    if (status !== "STREAMING") return notify("Waiting for the exterior view…");
+    if (sky.paused) return notify("Resume the exterior to take a photo.");
+    if (!sky.live || status !== "STREAMING")
+      return notify("Waiting for the exterior view…");
     // Render the current pose without advancing flight. Read the canvas in
     // this same task so the browser hasn't cleared its presentation texture.
     renderer.draw(0);
@@ -210,6 +232,27 @@ export function createHud(canvas, renderer, signal) {
     if (trip.storm.active) return;
     if (!log.open) release();
     log.toggle();
+  }
+
+  function togglePause() {
+    if (line < briefing.length || log.open || failure.open) return;
+    // Check the deadline at the keypress, including a warning that began
+    // after the last draw. The emergency cannot be paused manually.
+    const now = performance.now();
+    update(now);
+    if (
+      trip.storm.active ||
+      (!sky.paused && (status !== "STREAMING" || !sky.live))
+    )
+      return;
+    sky.toggle();
+    helm.enable(false);
+    if (document.pointerLockElement !== canvas) resume();
+    pause.classList.toggle("paused", sky.paused);
+    const action = sky.paused ? "Resume" : "Pause";
+    label("pause-action", action);
+    pause.title = `${action} exterior`;
+    update(now);
   }
 
   function handleKey(event) {
@@ -247,6 +290,7 @@ export function createHud(canvas, renderer, signal) {
     }
     if (event.code === "KeyJ") journal();
     else if (log.open) return;
+    else if (event.code === "KeyP") togglePause();
     else if (event.code === "KeyF") photo();
     else if (event.code === "KeyH" && !trip.storm.active) {
       hudHidden = !hudHidden;
@@ -265,10 +309,10 @@ export function createHud(canvas, renderer, signal) {
     if (element.hidden !== !visible) element.hidden = !visible;
   }
 
-  function update() {
+  function update(now = performance.now()) {
     if (line < briefing.length) return;
-    const running = status === "STREAMING" && !document.hidden;
-    const event = trip.update(performance.now(), running);
+    const running = status === "STREAMING" && sky.live && !document.hidden;
+    const event = trip.update(now, running);
     const sector = trip.current;
     const { drive, storm } = trip;
     if (
@@ -311,10 +355,12 @@ export function createHud(canvas, renderer, signal) {
     }
     show(overlay, !hudHidden && !storm.active);
     show(tools, !failure.open);
+    updateAnalysis();
+    const locked = storm.active || (!sky.paused && !running);
+    if (pause.disabled !== locked) pause.disabled = locked;
     if (journalButton.disabled !== storm.active)
       journalButton.disabled = storm.active;
-    const unavailable =
-      status !== "STREAMING" || drive.active || stations.moving;
+    const unavailable = !running || drive.active || stations.moving;
     if (shutter.disabled !== unavailable) shutter.disabled = unavailable;
     helm.enable(
       stations.seated &&
@@ -327,11 +373,13 @@ export function createHud(canvas, renderer, signal) {
     renderer.updateEffects(trip);
     updatePrompt();
     const time = drive.active ? "JUMP" : clockText(sector.remaining);
-    const phase = !running
-      ? "ON HOLD"
-      : drive.active
-        ? "IN TRANSIT"
-        : "NEXT JUMP";
+    const phase = sky.paused
+      ? "PAUSED"
+      : !running
+        ? "ON HOLD"
+        : drive.active
+          ? "IN TRANSIT"
+          : "NEXT JUMP";
     label("zone", renderer.compartment);
     label("sector", `SECTOR ${String(sector.number).padStart(2, "0")}`);
     label("world", sector.name);
@@ -382,9 +430,10 @@ export function createHud(canvas, renderer, signal) {
   failure.addEventListener("cancel", (e) => e.preventDefault(), { signal });
   $("restart").addEventListener("click", restart, { signal });
   shutter.addEventListener("click", photo, { signal });
+  pause.addEventListener("click", togglePause, { signal });
   journalButton.addEventListener("click", journal, { signal });
   window.addEventListener("keydown", handleKey, { signal });
-  document.addEventListener("visibilitychange", update, { signal });
+  document.addEventListener("visibilitychange", () => update(), { signal });
   signal.addEventListener(
     "abort",
     () => {
