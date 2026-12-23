@@ -135,7 +135,7 @@ async function start() {
   const sky = exterior();
   let updateFlightStats, hud;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p5");
+    const { createHud } = await import("./hud.js?v=p6");
     document.querySelector("#flight-hint").hidden = false;
     hud = createHud(canvas, renderer, feeds.signal, sky, sounds);
     updateFlightStats = flightStats(renderer.flight.velocity);

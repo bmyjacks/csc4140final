@@ -4,6 +4,7 @@ import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p5";
 import { bindHelm } from "./cockpit/helm.js?v=p5";
 import { navigation } from "./cockpit/navigation.js";
 import { emergencyPanel } from "./cockpit/emergency.js";
+import { guideVoice } from "./guide-voice.js";
 
 const briefing = [
   "Welcome back, Navigator. Did you sleep well?\nI’m Alice-01, your onboard robot.",
@@ -17,6 +18,14 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   const $ = (id) => document.getElementById(id);
   const overlay = $("survey");
   const comms = $("comms");
+  const voiceToggle = $("guide-voice");
+  const voice = guideVoice(voiceToggle, signal);
+  voiceToggle.parentElement.hidden = false;
+  function voiceHint() {
+    $("voice-hint").hidden = !voiceToggle.checked;
+  }
+  voiceHint();
+  voiceToggle.addEventListener("change", voiceHint, { signal });
   const interact = $("interact");
   const alice = renderer.alice;
   const steps = $("steps");
@@ -76,6 +85,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
 
   function dismiss() {
     clearTimeout(messageTimeout);
+    voice.dismiss();
     comms.hidden = true;
     alice.speaking = false;
   }
@@ -86,10 +96,14 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     comms.hidden = false;
     alice.speaking = true;
     $("speech").textContent = message;
+    if (!log.open) voice.read(message);
     steps.hidden = line >= briefing.length;
     if (steps.hidden) {
       $("advance").textContent = "Dismiss";
-      messageTimeout = setTimeout(dismiss, 5000);
+      messageTimeout = setTimeout(() => {
+        if (voice.speaking) messageTimeout = setTimeout(dismiss, 3500);
+        else dismiss();
+      }, 5000);
     } else {
       steps.children[line].classList.add("lit");
       $("advance").textContent =
@@ -238,7 +252,10 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
 
   function journal() {
     if (trip.storm.active) return;
-    if (!log.open) release();
+    if (!log.open) {
+      release();
+      dismiss();
+    }
     log.toggle();
   }
 
@@ -273,6 +290,10 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     )
       return;
     if (failure.open) return;
+    if (event.code === "KeyV" && !event.repeat && !comms.hidden && !log.open) {
+      voice.replay();
+      return;
+    }
     if (
       event.key === "Enter" &&
       !log.open &&
@@ -357,11 +378,11 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
           : "missed";
       if (!hudHidden)
         notify(`Entering ${sector.name} · ${previous.name} ${result}`);
-    } else if (!overlay.hidden && event === "remind") {
+    } else if (!overlay.hidden && !log.open && event === "remind") {
       transmit(
         "Fifteen seconds left, Navigator.\nWe still need a photo of this sector.",
       );
-    } else if (!overlay.hidden && event === "countdown") {
+    } else if (!overlay.hidden && !log.open && event === "countdown") {
       transmit("Jump in five seconds. Hold steady.");
     }
     show(overlay, !hudHidden && !storm.active);
@@ -449,6 +470,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     "abort",
     () => {
       dismiss();
+      voiceToggle.parentElement.hidden = true;
       helm.enable(false);
       failure.close();
       $("alarm").hidden = true;

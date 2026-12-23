@@ -31,7 +31,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=p5"></script>
+    <script type="module" src="/viewer.js?v=p6"></script>
   </head>
   <body>
     <main>
@@ -132,6 +132,7 @@
           Alice-01
           <span class="carrier"></span>
           <span class="source">Ship Comms</span>
+          <span class="source" id="voice-hint" hidden>V · Listen</span>
           <svg width="17" height="14" viewBox="0 0 17 14" aria-hidden="true">
             <path
               d="M1 14v-4m5 4V7m5 7V4m5 10V0"
@@ -215,6 +216,9 @@
             </dl>
           </div>
           <p id="flight-hint" role="status" hidden></p>
+          <label hidden
+            ><input id="guide-voice" type="checkbox" /> Alice-01 voice</label
+          >
           <details id="relay-text" hidden>
             <summary>Relay text</summary>
             <form id="relay-text-form" class="relay-form">

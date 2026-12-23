@@ -23,6 +23,12 @@ your current compartment, the exterior feed status, the sector and its
 photo objective. Press **H** to hide or show the HUD. The pause, photo and
 journal buttons and debug panels remain accessible.
 
+Alice-01 reads her Ship Comms captions using browser speech synthesis.
+Press **V** to hear the current line again or start speech if the browser
+blocks autoplay. Advancing or dismissing a line cuts off its voice. Toggle
+**Input debug → Alice-01 voice** independently of game sounds. HUD values,
+alerts, journal entries and photo captions are never sent to speech synthesis.
+
 After the briefing, face Alice-01 on the bridge within 3.35 m, including
 vertical distance. Press **Enter**, click her prompt or click the robot
 for a short reminder. With the mouse locked, aim at her with the center of
