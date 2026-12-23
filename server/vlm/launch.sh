@@ -39,10 +39,17 @@ if [[ ! -f "$cuda_dir/lib64/libcudart.so" ]]; then
 fi
 
 export PATH="$venv/bin:$PATH"
+# Journal captions run one at a time. Bound both caches to share GPU 0.
 exec "$venv/bin/sglang" serve \
 	--model-path "$model_path" \
 	--served-model-name Qwen/Qwen4-35B-A3B-FP8 \
 	--enable-multimodal \
+	--context-length 4096 \
+	--max-running-requests 1 \
+	--max-total-tokens 8192 \
+	--max-mamba-cache-size 8 \
+	--disable-prefill-cuda-graph \
+	--cuda-graph-max-bs-decode 1 \
 	--trust-remote-code \
 	--default-chat-template-kwargs '{"enable_thinking": false}' \
-	--host 127.0.0.1 --port 30001
+	--host 127.0.0.1 --port 30003

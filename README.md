@@ -2,8 +2,8 @@
 
 ## Demo hardware
 
-The demo runs on an AWS EC2 `g7e.24xlarge` instance with four NVIDIA RTX PRO
-6000 GPUs, using the AWS Deep Learning AMI (DLAMI) for Ubuntu, release 26.06.
+The demo runs on an AWS EC2 `g7e.2xlarge` instance with one NVIDIA RTX PRO
+6000 GPU, using the AWS Deep Learning AMI (DLAMI) for Ubuntu, release 26.06.
 
 LingBot World, Qwen4 and Stable Audio all use GPU 0, including the
 [journal caption setup](scripts/README.md#run-photo-analysis-on-ec2).
@@ -15,8 +15,9 @@ multiple models together.
 | Port    | Service                           | Endpoint or usage                                                                                                              |
 | ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `30000` | LingBot World video generation    | WebSocket `/v1/realtime_video/generate`, started by [`server/lingbot/launch.sh`](server/lingbot/launch.sh).                    |
-| `30001` | Qwen4 vision-language model (VLM) | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
+| `30001` | LingBot internal ZeroMQ broker    | SGLang automatically reserves the LingBot server port plus one. Keep this port free for LingBot.                               |
 | `30002` | Stable Audio 3 Small SFX          | HTTP `POST http://127.0.0.1:30002/sfx`, started by [`server/sfx/launch.sh`](server/sfx/launch.sh).                             |
+| `30003` | Qwen4 vision-language model (VLM) | HTTP `POST /v1/chat/completions`, started by [`server/vlm/launch.sh`](server/vlm/launch.sh) with thinking disabled by default. |
 | `8765`  | LingBot frame relay               | Loopback WebSocket `/frames`; runs locally or on EC2.                                                                          |
 | `8766`  | Optional journal captions         | Loopback HTTP `POST /captions` on EC2, forwarded over SSH.                                                                     |
 
@@ -28,7 +29,7 @@ LingBot World, Qwen4, and Stable Audio from S3 by default.
 
 On a new host, prepare the environment and pull all three models before
 running [`infra/smoke-test.yaml`](infra/smoke-test.yaml). The smoke test starts
-each service in turn; leave ports `30000`–`30002` free.
+each service in turn; leave ports `30000`–`30003` free.
 
 ```bash
 ansible-playbook -i path/to/inventory infra/prepare-env.yaml
@@ -141,13 +142,14 @@ test. The relay sends 48 kHz stereo Opus at a fixed 192 Kbps, and the viewer
 reports the audio payload bitrate separately. This stresses a steady audio
 bandwidth budget; the eventual game peak depends on its audio encoder settings.
 
-### Generate sound effects in time mode
+### Generate sound effects in either relay mode
 
 On the model host, start Stable Audio with `bash server/sfx/launch.sh`. Start the
-clock relay on the same host with FFmpeg's `libaom-av1` and `libopus` encoders
-available:
+relay on the same host with FFmpeg's `libaom-av1` and `libopus` encoders.
+Choose one command. LingBot mode also requires the video model on port `30000`.
 
 ```sh
+uv run python -m server.relay --mode lingbot --sfx-url http://127.0.0.1:30002/sfx
 uv run python -m server.relay --mode time --sfx-url http://127.0.0.1:30002/sfx
 ```
 
@@ -156,6 +158,8 @@ In **Input debug → SFX model**, enter an **SFX prompt** such as “Heavy stone
 door grinding open” and select **Generate sound**. The relay allows one
 generation at a time. The three-second clip plays when ready. If clock test
 audio is enabled, the viewer mutes it during the clip and restores it afterward.
+Without `--sfx-url`, the relay omits the `sfx` capability and the viewer hides
+the prompt. Sound generation runs independently of AV1 delivery.
 
 ### Test LingBot mode with dummy frames
 
@@ -240,6 +244,12 @@ into `/opt/dlami/nvme/work/qwen4-venv`, separate from the LingBot environment.
 Like LingBot, the launcher uses the host CUDA Toolkit for kernel builds when
 it finds one. If the toolkit lacks `libcudart.so`, the launcher adds a linker
 alias pointing to Qwen4's CUDA runtime.
+
+To share GPU 0 with LingBot and SFX, the launcher limits Qwen4 to one
+request at a time, a 4,096-token context, 8,192 total cache tokens and
+eight Mamba cache slots. It disables prefill CUDA graphs and captures decode
+graphs for batch size one. The FP8 model stays unchanged. In the EC2 caption
+test, Qwen4 used about 40 GiB with these settings.
 
 ```bash
 bash server/vlm/launch.sh

@@ -17,6 +17,8 @@ def query_vlm(vlm_url: str, model: str, webp_bytes: bytes) -> tuple[float, str]:
     payload = {
         "model": model,
         "max_tokens": 64,
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [
             {
@@ -44,7 +46,8 @@ def query_vlm(vlm_url: str, model: str, webp_bytes: bytes) -> tuple[float, str]:
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    # The HTTP listener can open before SGLang finishes compiling CUDA kernels.
+    with urllib.request.urlopen(req, timeout=180) as resp:
         body = json.load(resp)
     dt_ms = (time.perf_counter() - t0) * 1000
     message = body["choices"][0]["message"]
@@ -71,7 +74,7 @@ def main() -> None:
         required=True,
         help="WebP image to analyze (repeatable)",
     )
-    parser.add_argument("--vlm-url", default="http://127.0.0.1:30001")
+    parser.add_argument("--vlm-url", default="http://127.0.0.1:30003")
     parser.add_argument("--vlm-model", default=MODEL)
     args = parser.parse_args()
 

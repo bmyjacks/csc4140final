@@ -352,7 +352,7 @@ The tag distinguishes audio from AV1 key (`1`) and delta (`0`) chunks.
 Encoder failures return `{"type":"audio-error","id":1}` without stopping
 video. Audio starts only after a browser playback gesture.
 
-With [SFX enabled on the clock relay](../README.md#generate-sound-effects-in-time-mode),
+With [SFX enabled on either relay](../README.md#generate-sound-effects-in-either-relay-mode),
 **Input debug → SFX model** shows a separate prompt field. **Generate sound**
 submits the prompt and enables playback. The viewer plays the complete clip
 when ready and mutes the noise and ticking only while the clip plays. The

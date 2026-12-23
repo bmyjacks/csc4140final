@@ -18,6 +18,7 @@ from websockets.exceptions import ConnectionClosed
 
 from .audio import stream_audio
 from .av1 import SIZE, stream_av1, stream_header
+from .inputs import viewer_messages
 
 LOG = logging.getLogger(__name__)
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
@@ -164,15 +165,7 @@ async def echo_text(client, clock_input, message):
 async def receive_clock_input(client, clock_input, audio, sfx):
     audio_task = None
     try:
-        async for raw in client:
-            if not isinstance(raw, str):
-                continue
-            try:
-                message = json.loads(raw)
-            except (ValueError, RecursionError):
-                continue
-            if not isinstance(message, dict):
-                continue
+        async for message in viewer_messages(client):
             kind = message.get("type")
             if kind == "key":
                 key = message.get("key")

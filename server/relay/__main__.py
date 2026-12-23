@@ -30,6 +30,7 @@ from server.lingbot.scenes import add_scene_arguments, starting_scene
 
 from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_header
 from .clock import stream_clock
+from .inputs import viewer_messages
 from .sfx import SfxRelay
 
 LOG = logging.getLogger(__name__)
@@ -60,13 +61,6 @@ async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
 
 async def relay_frames(client, ws_url, request, chunks):
     loop = asyncio.get_running_loop()
-    await client.send(
-        stream_header(
-            "LingBot",
-            first_frame_timeout=COLD_START_TIMEOUT,
-            frame_timeout=BATCH_TIMEOUT,
-        )
-    )
     async with (
         connect(
             ws_url,
@@ -115,30 +109,43 @@ async def relay_frames(client, ws_url, request, chunks):
                 await asyncio.gather(pending, return_exceptions=True)
 
 
-def lingbot_handler(ws_url, request, chunks):
+async def receive_lingbot_input(client, sfx):
+    async for message in viewer_messages(client):
+        if sfx is not None and message.get("type") == "sfx":
+            await sfx.submit(client, message)
+
+
+def lingbot_handler(ws_url, request, chunks, sfx=None):
     active = asyncio.Lock()
+    header = stream_header(
+        "LingBot",
+        first_frame_timeout=COLD_START_TIMEOUT,
+        frame_timeout=BATCH_TIMEOUT,
+        features=["sfx"] if sfx is not None else [],
+    )
 
     async def handle(client):
         if active.locked():
             await client.close(code=1013, reason="Relay already has a frame client")
             return
         async with active:
+            await client.send(header)
             relay = asyncio.create_task(relay_frames(client, ws_url, request, chunks))
-            disconnected = asyncio.create_task(client.wait_closed())
+            reader = asyncio.create_task(receive_lingbot_input(client, sfx))
             try:
                 done, _ = await asyncio.wait(
-                    (relay, disconnected), return_when=asyncio.FIRST_COMPLETED
+                    (relay, reader), return_when=asyncio.FIRST_COMPLETED
                 )
-                if relay in done:
-                    await relay
+                for task in done:
+                    await task
             except (OSError, EOFError, ValueError, WebSocketException) as exc:
-                if not disconnected.done():
+                if not reader.done():
                     LOG.error("Frame relay failed: %s", str(exc) or type(exc).__name__)
                     await client.close(code=1011, reason="LingBot frame relay failed")
             finally:
                 relay.cancel()
-                disconnected.cancel()
-                await asyncio.gather(relay, disconnected, return_exceptions=True)
+                reader.cancel()
+                await asyncio.gather(relay, reader, return_exceptions=True)
 
     return handle
 
@@ -188,7 +195,7 @@ def main():
         "--chunks", type=int, help="Stop after this many LingBot chunks"
     )
     parser.add_argument(
-        "--sfx-url", help="Enable SFX in time mode with this HTTP endpoint"
+        "--sfx-url", help="Enable generated sound effects with this HTTP endpoint"
     )
     args = parser.parse_args()
     if args.scene and args.mode != "lingbot":
@@ -201,9 +208,19 @@ def main():
         parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder on PATH")
     if "libaom-av1" not in encoders.split():
         parser.error("AV1 output requires ffmpeg with the libaom-av1 encoder")
+    sfx = None
+    if args.sfx_url is not None:
+        try:
+            endpoint = urlsplit(args.sfx_url)
+            _ = endpoint.port
+        except ValueError as exc:
+            parser.error(f"Invalid --sfx-url: {exc}")
+        if endpoint.scheme not in ("http", "https") or not endpoint.hostname:
+            parser.error("--sfx-url must be an absolute HTTP(S) URL")
+        if "libopus" not in encoders.split():
+            parser.error("SFX output requires ffmpeg with the libopus encoder")
+        sfx = SfxRelay(args.sfx_url)
     if args.mode == "lingbot":
-        if args.sfx_url is not None:
-            parser.error("--sfx-url requires time mode")
         if args.chunks is not None and args.chunks < 1:
             parser.error("--chunks must be at least 1")
         path, prompt = starting_scene(args)
@@ -212,20 +229,9 @@ def main():
         except OSError as exc:
             parser.error(f"Could not read seed image: {exc}")
         request = init_message(seed, prompt, args.chunks)
-        handler = lingbot_handler(args.ws_url, request, args.chunks)
+        handler = lingbot_handler(args.ws_url, request, args.chunks, sfx)
         source = f"LingBot at {args.ws_url}, AV1"
     else:
-        sfx = None
-        if args.sfx_url is not None:
-            try:
-                endpoint = urlsplit(args.sfx_url)
-            except ValueError as exc:
-                parser.error(f"Invalid --sfx-url: {exc}")
-            if endpoint.scheme not in ("http", "https") or not endpoint.hostname:
-                parser.error("--sfx-url must be an absolute HTTP(S) URL")
-            if "libopus" not in encoders.split():
-                parser.error("SFX output requires ffmpeg with the libopus encoder")
-            sfx = SfxRelay(args.sfx_url)
         handler = partial(stream_clock, audio="libopus" in encoders, sfx=sfx)
         source = "UTC clock, AV1"
 

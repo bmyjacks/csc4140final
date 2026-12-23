@@ -14,7 +14,7 @@ from .frame_status import MODEL
 
 ORIGINS = {"http://127.0.0.1:8080", "http://localhost:8080"}
 MAX_BYTES = 1024 * 1024
-MODEL_PORT = 30001
+MODEL_PORT = 30003
 SLOT = threading.BoundedSemaphore(1)
 PROMPT = (
     "Write one short English sentence (12 to 20 words) describing the most "

@@ -70,7 +70,7 @@ class CaptionTests(unittest.TestCase):
             status, body = self.call()
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(body), {"caption": "Stars fill the sky."})
-            model.assert_called_once_with("127.0.0.1", 30001, timeout=40)
+            model.assert_called_once_with("127.0.0.1", 30003, timeout=40)
             method, path, data, _ = model.return_value.request.call_args.args
             self.assertEqual((method, path), ("POST", "/v1/chat/completions"))
             payload = json.loads(data)

@@ -52,13 +52,30 @@ ship renders locally while the relay streams AV1 through port `8765`.
 The relay accepts one viewer or probe at a time. Close the tab to end
 generation and press Ctrl-C in each terminal to stop the services you started.
 
+### Enable sound effects with LingBot
+
+Pull the SFX weights and sync a commit containing `server/sfx`. With LingBot
+running, start Stable Audio in a separate terminal. Once port `30002` is ready,
+use the following relay command in place of the plain `relay` command above:
+
+```sh
+bash scripts/ec2-lingbot.sh sfx
+# In another terminal:
+bash scripts/ec2-lingbot.sh relay --sfx --scene pelagos
+```
+
+The relay requires FFmpeg with `libopus` as well as `libaom-av1`. Open
+**Input debug → SFX model** and select **Generate sound** after entering a
+prompt. The clip travels over the existing `8765` connection. No separate
+Time relay or additional tunnel is required.
+
 ## Run Photo Analysis on EC2
 
 Prepare the [Qwen4 weights](../README.md#prepare-the-model-host). Qwen4,
 LingBot and Stable Audio share GPU 0. Check free memory with `nvidia-smi -i 0`
 on EC2 before starting another model. Run `bash scripts/ec2-lingbot.sh sync` from a commit
 that includes `server/vlm/captions.py`. Start these in separate laptop
-terminals, waiting for Qwen4 to listen on EC2 port `30001` before testing:
+terminals, waiting for Qwen4 to listen on EC2 port `30003` before testing:
 
 ```sh
 bash scripts/ec2-lingbot.sh qwen
