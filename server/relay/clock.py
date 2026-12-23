@@ -19,6 +19,7 @@ from websockets.exceptions import ConnectionClosed
 from .audio import stream_audio
 from .av1 import SIZE, stream_av1, stream_header
 from .inputs import viewer_messages
+from .sfx import FEATURES as SFX_FEATURES
 
 LOG = logging.getLogger(__name__)
 WIDTH, HEIGHT = map(int, SIZE.split("x"))
@@ -204,7 +205,7 @@ async def stream_clock(client, *, audio, sfx=None):
     if audio:
         features.append("audio")
     if sfx is not None:
-        features.append("sfx")
+        features.extend(SFX_FEATURES)
     await client.send(
         stream_header("Time", first_frame_timeout=5, frame_timeout=5, features=features)
     )

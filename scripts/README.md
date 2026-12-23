@@ -67,7 +67,10 @@ bash scripts/ec2-lingbot.sh relay --sfx --scene pelagos
 The relay requires FFmpeg with `libopus` as well as `libaom-av1`. Open
 **Input debug → SFX model** and select **Generate sound** after entering a
 prompt. The clip travels over the existing `8765` connection. No separate
-Time relay or additional tunnel is required.
+Time relay or additional tunnel is required. For Qwen4-generated game sound
+prompts, run `bash scripts/ec2-lingbot.sh qwen` in another terminal before
+opening the viewer. The relay uses port `30003` directly. The caption service
+is only needed for journal photos. Without Qwen4, game sounds use preset prompts.
 
 ## Run Photo Analysis on EC2
 

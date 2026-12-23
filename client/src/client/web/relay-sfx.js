@@ -12,9 +12,10 @@ export function createRelaySfx(panel, setBackgroundMuted) {
   let sender;
   let pending;
   let nextId = 0;
+  let preparing = false;
 
   function updateButton() {
-    button.disabled = !supported || !sender || Boolean(pending);
+    button.disabled = !supported || !sender || Boolean(pending) || preparing;
   }
 
   function finish(message) {
@@ -31,7 +32,7 @@ export function createRelaySfx(panel, setBackgroundMuted) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!supported || !sender || pending) return;
+    if (!supported || !sender || pending || preparing) return;
     const prompt = input.value;
     if (!prompt.trim() || [...prompt].length > 1000) {
       status.textContent = "Enter a non-blank prompt up to 1,000 characters.";
@@ -128,5 +129,14 @@ export function createRelaySfx(panel, setBackgroundMuted) {
     );
   }
 
-  return { connect, receive, receivePacket, disconnect };
+  function setPreparing(value) {
+    preparing = value;
+    updateButton();
+    if (!pending && sender)
+      status.textContent = value
+        ? "Preparing game sounds…"
+        : "Describe a short sound.";
+  }
+
+  return { connect, receive, receivePacket, disconnect, setPreparing };
 }

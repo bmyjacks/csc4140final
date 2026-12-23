@@ -31,6 +31,7 @@ from server.lingbot.scenes import add_scene_arguments, starting_scene
 from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_header
 from .clock import stream_clock
 from .inputs import viewer_messages
+from .sfx import FEATURES as SFX_FEATURES
 from .sfx import SfxRelay
 
 LOG = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ def lingbot_handler(ws_url, request, chunks, sfx=None):
         "LingBot",
         first_frame_timeout=COLD_START_TIMEOUT,
         frame_timeout=BATCH_TIMEOUT,
-        features=["sfx"] if sfx is not None else [],
+        features=SFX_FEATURES if sfx is not None else [],
     )
 
     async def handle(client):

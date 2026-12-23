@@ -12,7 +12,7 @@ const briefing = [
   "I’ll save your photos in the Exploration Journal.\nPress J to open it.",
 ];
 
-export function createHud(canvas, renderer, signal, sky) {
+export function createHud(canvas, renderer, signal, sky, sounds) {
   const $ = (id) => document.getElementById(id);
   const overlay = $("survey");
   const comms = $("comms");
@@ -158,6 +158,7 @@ export function createHud(canvas, renderer, signal, sky) {
     // Sample the clock at the actual input, even between animation frames.
     update();
     if (!stations.deploy(trip.storm)) return false;
+    sounds.play("shield");
     release();
     canvas.focus({ preventScroll: true });
     update();
@@ -170,6 +171,7 @@ export function createHud(canvas, renderer, signal, sky) {
   }
 
   function restart() {
+    sounds.stop();
     failure.close();
     trip = voyage();
     log.restart();
@@ -313,6 +315,7 @@ export function createHud(canvas, renderer, signal, sky) {
     if (line < briefing.length) return;
     const running = status === "STREAMING" && sky.live && !document.hidden;
     const event = trip.update(now, running);
+    if (event) sounds.play(event);
     const sector = trip.current;
     const { drive, storm } = trip;
     if (

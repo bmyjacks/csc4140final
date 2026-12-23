@@ -5,11 +5,13 @@ import json
 import logging
 import subprocess
 from contextlib import suppress
-from http.client import HTTPException
+from http.client import HTTPConnection, HTTPException
 from struct import Struct
 from urllib.request import Request, urlopen
 
 from websockets.exceptions import ConnectionClosed
+
+from server.vlm.frame_status import MODEL
 
 from .audio import OPUS_OPTIONS
 
@@ -20,6 +22,61 @@ MAX_WAV_SIZE = 2 * 1024 * 1024
 MAX_CLIP_SIZE = 128 * 1024
 MAX_PROMPT_LENGTH = 1000
 CLIP_SECONDS = 3
+FEATURES = ("sfx", "game-sfx")
+EVENTS = {
+    "jump": "Spaceship hyperspace jump, rising turbine whine into a fast sweeping whoosh.",
+    "warning": "Supernova warning inside a spacecraft, three urgent electronic alarm pulses.",
+    "shield": "Energy shield powering on, bright electric surge settling into a low hum.",
+    "impact": "Supernova shock wave hitting a spaceship, deep boom with a short metallic rumble.",
+}
+
+
+def sound_prompt(event):
+    """Only fixed sound descriptions reach Qwen4. Manual prompts bypass it."""
+    fallback = EVENTS[event]
+    request = {
+        "model": MODEL,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [
+            {
+                "role": "user",
+                "content": (
+                    "Write one English text-to-audio prompt for a three-second game "
+                    "sound effect. Describe the onset, texture and decay in under 30 "
+                    "words. No music or speech. Return only the prompt. Sound: "
+                    + fallback
+                ),
+            }
+        ],
+        "max_tokens": 64,
+        "temperature": 0.5,
+    }
+    connection = HTTPConnection("127.0.0.1", 30003, timeout=3)
+    try:
+        connection.request(
+            "POST",
+            "/v1/chat/completions",
+            json.dumps(request),
+            {"Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            return fallback
+        choice = json.loads(response.read(65536))["choices"][0]
+        text = choice["message"]["content"]
+        if (
+            choice.get("finish_reason") == "stop"
+            and isinstance(text, str)
+            and 10 <= len(text.strip()) <= 300
+            and text.strip().isprintable()
+            and "<" not in text
+        ):
+            return text.strip()
+    except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError):
+        LOG.info("Using built-in prompt for %s", event)
+    finally:
+        connection.close()
+    return fallback
 
 
 def generate_clip(url: str, prompt: str) -> bytes:
@@ -82,7 +139,12 @@ class SfxRelay:
         if type(request_id) is not int or not 0 < request_id < 2**32:
             return
         prompt = message.get("prompt")
-        if (
+        event = message.get("event")
+        if "event" in message:
+            if not isinstance(event, str) or event not in EVENTS or "prompt" in message:
+                await send_error(client, request_id, "Invalid sound event.")
+                return
+        elif (
             not isinstance(prompt, str)
             or not prompt.strip()
             or len(prompt) > MAX_PROMPT_LENGTH
@@ -95,11 +157,15 @@ class SfxRelay:
             await send_error(client, request_id, "The SFX model is busy. Try again.")
             return
         # Keep the slot occupied if the browser disconnects during inference.
-        self.active = asyncio.create_task(self.generate(client, request_id, prompt))
+        self.active = asyncio.create_task(
+            self.generate(client, request_id, prompt, event)
+        )
 
-    async def generate(self, client, request_id, prompt):
+    async def generate(self, client, request_id, prompt, event):
         with suppress(ConnectionClosed):
             try:
+                if event:
+                    prompt = await asyncio.to_thread(sound_prompt, event)
                 clip = await asyncio.to_thread(generate_clip, self.url, prompt)
             except (
                 OSError,

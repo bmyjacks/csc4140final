@@ -1,7 +1,8 @@
 import { connectFrames } from "./frame-feed.js";
 import { exterior } from "./cockpit/exterior.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
-import { createRelaySfx } from "./relay-sfx.js?v=2";
+import { createRelaySfx } from "./relay-sfx.js?v=3";
+import { gameSounds } from "./game-sfx.js";
 import { createRelayText } from "./relay-text.js?v=2";
 
 const canvas = document.querySelector("#scene");
@@ -24,6 +25,10 @@ const relaySfx = createRelaySfx(
   relayAudio.setBackgroundMuted,
 );
 const relayText = createRelayText(document.querySelector("#relay-text"));
+const sounds = gameSounds(
+  document.querySelector("#game-sounds"),
+  relaySfx.setPreparing,
+);
 const keyHistory = [];
 let sendKey;
 const relayKeys = {
@@ -130,9 +135,9 @@ async function start() {
   const sky = exterior();
   let updateFlightStats, hud;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p3");
+    const { createHud } = await import("./hud.js?v=p4");
     document.querySelector("#flight-hint").hidden = false;
-    hud = createHud(canvas, renderer, feeds.signal, sky);
+    hud = createHud(canvas, renderer, feeds.signal, sky, sounds);
     updateFlightStats = flightStats(renderer.flight.velocity);
   }
   boot.hidden = true;
@@ -221,6 +226,7 @@ async function start() {
       keys: relayKeys,
       text: relayText,
       audio: relayAudio,
+      ...(hud && { "game-sfx": sounds }),
       sfx: relaySfx,
     },
     onSource(name) {

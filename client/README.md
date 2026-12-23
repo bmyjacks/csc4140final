@@ -359,6 +359,12 @@ when ready and mutes the noise and ticking only while the clip plays. The
 prompt stays in the field for a manual retry; requests are never replayed
 automatically after a disconnect.
 
+With `game-sfx` advertised, the game requests `jump`, `warning`, `shield`
+and `impact` one at a time, e.g. `{"type":"sfx","id":4294967295,"event":"jump"}`.
+The viewer caches the decoded clips for the page session. An unavailable cue
+is skipped at its deadline. To mute them or retry missing clips, toggle
+**Game sounds** under **Input debug → SFX model**.
+
 With `sfx` enabled, the browser sends
 `{"type":"sfx","id":1,"prompt":"Heavy stone door grinding open"}`. The ID must
 be a nonzero unsigned 32-bit integer and the prompt must contain non-blank

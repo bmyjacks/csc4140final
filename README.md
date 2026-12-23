@@ -158,8 +158,17 @@ In **Input debug → SFX model**, enter an **SFX prompt** such as “Heavy stone
 door grinding open” and select **Generate sound**. The relay allows one
 generation at a time. The three-second clip plays when ready. If clock test
 audio is enabled, the viewer mutes it during the clip and restores it afterward.
-Without `--sfx-url`, the relay omits the `sfx` capability and the viewer hides
-the prompt. Sound generation runs independently of AV1 delivery.
+With SFX enabled, the game prepares four clips after the first interaction:
+hyperspace, supernova warning, shield deployment and impact. The browser
+caches them in memory and plays them at the corresponding mission events.
+Uncheck **Input debug → SFX model → Game sounds** to mute automatic playback.
+
+Start Qwen4 on the relay host before connecting to generate sound prompts.
+The relay sends Qwen4 only a built-in description of each effect, without
+photos or journal data. If Qwen4 is unavailable or takes longer than three
+seconds to respond, Stable Audio uses the built-in description directly.
+Manual prompts go straight to Stable Audio. Without `--sfx-url`, the relay
+omits both sound effects capabilities and the viewer hides the controls.
 
 ### Test LingBot mode with dummy frames
 

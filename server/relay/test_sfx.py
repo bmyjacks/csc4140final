@@ -10,10 +10,56 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 from .__main__ import lingbot_handler
-from .sfx import CLIP_HEADER, CLIP_TAG, SfxRelay
+from .sfx import CLIP_HEADER, CLIP_TAG, EVENTS, SfxRelay, sound_prompt
 
 
 class LingBotSoundTests(unittest.IsolatedAsyncioTestCase):
+    @patch("server.relay.sfx.HTTPConnection")
+    def test_text_only_and_fallback(self, connection):
+        api = connection.return_value
+        response = api.getresponse.return_value
+        response.status = 200
+        prompt = "A sharp metallic bang decays into a low rumble."
+        response.read.return_value = json.dumps(
+            {"choices": [{"finish_reason": "stop", "message": {"content": prompt}}]}
+        ).encode()
+        self.assertEqual(sound_prompt("impact"), prompt)
+        payload = json.loads(api.request.call_args.args[2])
+        self.assertIsInstance(payload["messages"][0]["content"], str)
+        self.assertIn(EVENTS["impact"], payload["messages"][0]["content"])
+        response.read.return_value = b"{}"
+        self.assertEqual(sound_prompt("jump"), EVENTS["jump"])
+        api.request.side_effect = TimeoutError
+        self.assertEqual(sound_prompt("shield"), EVENTS["shield"])
+
+    async def test_only_known_cues_go_to_qwen(self):
+        async with asyncio.timeout(5):
+            client = await self.viewer(SfxRelay("http://localhost:30002/sfx"))
+            await client.recv()
+            with (
+                patch(
+                    "server.relay.sfx.sound_prompt", return_value="three beeps"
+                ) as qwen,
+                patch("server.relay.sfx.generate_clip", return_value=b"OggS") as audio,
+            ):
+                for event in [
+                    {"event": "unknown"},
+                    {"event": "jump", "prompt": "user"},
+                ]:
+                    await client.send(json.dumps({"type": "sfx", "id": 1, **event}))
+                    self.assertEqual(
+                        json.loads(await client.recv())["type"], "sfx-error"
+                    )
+                await client.send('{"type":"sfx","id":2,"prompt":"manual"}')
+                await client.recv()
+                qwen.assert_not_called()
+                await client.send('{"type":"sfx","id":4294967295,"event":"warning"}')
+                self.assertEqual(
+                    await client.recv(), CLIP_HEADER.pack(3, 4294967295) + b"OggS"
+                )
+                qwen.assert_called_once_with("warning")
+                audio.assert_called_with("http://localhost:30002/sfx", "three beeps")
+
     async def viewer(self, sfx=None):
         self.frames = asyncio.Queue()
 
@@ -40,7 +86,9 @@ class LingBotSoundTests(unittest.IsolatedAsyncioTestCase):
     async def test_sound_during_video_and_retry(self):
         async with asyncio.timeout(5):
             client = await self.viewer(SfxRelay("http://localhost:30002/sfx"))
-            self.assertEqual(json.loads(await client.recv())["features"], ["sfx"])
+            self.assertEqual(
+                json.loads(await client.recv())["features"], ["sfx", "game-sfx"]
+            )
             await client.send("invalid")
             await client.send(b"ignored")
             await client.send('{"type":"sfx","id":1,"prompt":" "}')
