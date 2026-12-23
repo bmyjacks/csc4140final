@@ -67,13 +67,16 @@ FFMPEG = (
 )
 
 
-def stream_header(source, *, first_frame_timeout, frame_timeout, features=()):
+def stream_header(
+    source, *, first_frame_timeout, frame_timeout, features=(), first_sector=None
+):
     """First message on /frames. The source name is only a display label."""
     return json.dumps(
         {
             "type": STREAM_TYPE,
             "source": source,
             "features": list(features),
+            **({"firstSector": first_sector} if first_sector else {}),
             "firstFrameTimeoutMs": first_frame_timeout * 1000,
             "frameTimeoutMs": frame_timeout * 1000,
         }

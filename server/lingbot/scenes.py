@@ -33,6 +33,11 @@ def add_scene_arguments(parser):
 
 
 def starting_scene(args):
-    filename, prompt = SCENES[args.scene or "pelagos"]
-    seed = args.seed or Path(__file__).with_name(filename)
+    path, prompt = preset(args.scene or "pelagos")
+    seed = args.seed or path
     return seed, prompt if args.prompt is None else args.prompt
+
+
+def preset(scene):
+    filename, prompt = SCENES[scene]
+    return Path(__file__).with_name(filename), prompt

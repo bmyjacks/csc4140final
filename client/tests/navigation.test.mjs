@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nearHelm, steering } from "../src/client/web/cockpit/helm.js";
+import { navigation } from "../src/client/web/cockpit/navigation.js";
 import { jumpDrive } from "../src/client/web/cockpit/jump.js";
 import { voyage } from "../src/client/web/cockpit/voyage.js";
 import { canDeploy, waypoint } from "../src/client/web/cockpit/storm.js";
@@ -9,6 +10,52 @@ import { advance } from "../src/client/web/cockpit/motion.js";
 
 const west = { x: -1, y: 0, z: 0 };
 const consoleView = { x: -5, y: 1.582, z: 14 };
+
+test("navigation switches under cover, restores the visit on reconnect and resets on restart", () => {
+  let trip = voyage({ jumpPreview: true });
+  const nav = navigation(
+    () => trip,
+    () => {},
+  );
+  const messages = [];
+  const connect = () =>
+    nav.connect(
+      (raw) => {
+        messages.push(JSON.parse(raw));
+        return true;
+      },
+      { firstSector: "ember-rift" },
+    );
+  connect();
+  assert.equal(trip.current.name, "Ember Rift");
+  nav.steer(true, ["A"]);
+  nav.steer(false, []);
+  trip.update(0, true);
+  trip.update(8100, true);
+  nav.update();
+  assert.equal(messages.length, 2);
+  trip.update(9000, true);
+  nav.update();
+  nav.update();
+  assert.equal(trip.current.name, "Pelagos");
+  assert.equal(nav.waiting, true);
+  assert.deepEqual(messages, [
+    { type: "helm", active: true, actions: ["A"] },
+    { type: "helm", active: false, actions: [] },
+    { type: "sector", number: 2 },
+  ]);
+  nav.receive({ type: "sector-loading" });
+  assert.equal(nav.waiting, false);
+  nav.disconnect();
+  nav.steer(true, ["W"]);
+  connect();
+  assert.equal(messages.length, 4);
+  assert.equal(messages.at(-1).number, 2);
+  trip = voyage();
+  nav.restart();
+  assert.equal(trip.current.name, "Ember Rift");
+  assert.equal(messages.at(-1).number, 1);
+});
 
 test("only nearby pilots can engage the helm; input has a circular limit and dead zone", () => {
   assert.equal(nearHelm({ x: 0, y: 1.81, z: 3.12 }), false);

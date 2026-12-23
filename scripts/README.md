@@ -18,6 +18,40 @@ to create the SGLang environment and install its dependencies.
 Use `lingbot`, `vlm`, `sfx`, or `all` to select weights to pull from S3.
 Extra arguments go to Ansible, e.g. `bash scripts/pull-models.sh all --list-tasks`.
 
+## Run the full demo
+
+Use a running `aws-gpu` host with GPU 0 available. Prepare the host and
+environment as above and use `bash scripts/pull-models.sh all`. The SSH user
+needs write access to `/opt/dlami/nvme/work/`, the LingBot environment at
+`/opt/dlami/nvme/csc4140-venv`, `uv`, and FFmpeg with `libaom-av1` and `libopus`.
+Stop any separate model servers, relays, viewer and tunnels first.
+
+From the repository root on your laptop, run one command:
+
+```sh
+python3 scripts/demo.py
+```
+
+Pelagos is the default. To start elsewhere, pass `--scene lumen-shoal` or
+`--scene ember-rift`. The launcher sends the current server code and scene
+assets, including uncommitted changes, to a temporary directory on EC2.
+No separate sync, client script or additional terminal is needed.
+
+Keep the terminal open. The launcher checks each service before starting
+the next one. Once it prints **Ready**, open <http://127.0.0.1:8080/> in one
+tab. The SSH session forwards `8765` for video, steering and sounds, and
+`8766` for journal captions. Connecting the viewer starts video generation.
+
+Press **Ctrl-C** during startup or gameplay to stop the session. Closing the
+browser tab alone leaves the services running. If a service exits, SSH closes
+or the laptop stops sending heartbeats for 60 seconds, the supervisor shuts
+down the session's process groups. It leaves the EC2 instance, model weights
+and environments in place. Startup logs on EC2 are replaced on each run:
+
+```sh
+bash scripts/ec2-gpu-ssh.sh -- 'tail -n 30 /opt/dlami/nvme/work/demo-logs/*.log'
+```
+
 ## Run LingBot in the spaceship
 
 From the laptop, use the `aws-gpu` SSH alias to reach a prepared host with

@@ -32,12 +32,11 @@ reduced-motion setting keeps her gaze while suppressing idle motion,
 blinking, speaking gestures and light pulses.
 
 Each sector lasts 90 active seconds. Pelagos, Lumen Shoal and Ember Rift
-repeat in order. The names label local survey visits; the exterior stream
-continues uninterrupted across sector changes. The countdown runs while
+repeat in order. LingBot starts at the relay's selected scene and generates
+a new exterior for each visit. Time mode keeps the clock behind the glass
+while the survey advances locally. The countdown runs while
 the tab is visible and the feed is **STREAMING**, including while you read
-the journal. **PENDING** and **DISCONNECTED** put it on hold. LingBot’s
-[starting scene](../README.md#run-the-same-relay-on-ec2) is chosen at relay
-startup and can differ from the sector on the HUD.
+the journal. **PENDING** and **DISCONNECTED** put it on hold.
 
 Aim to save at least one photo per visit. Alice reminds you at 15 seconds
 if you still need a photo and announces the next sector at 5 seconds.
@@ -66,19 +65,22 @@ The flight stick and indicator show your keyboard input.
 **F** records a Helm view. Press **Enter** or click **Leave helm** to return
 to your previous position and orientation at rest.
 
-Steering stays local. The viewer emits `helm-input` events on `window` with
+With **CAMERA INPUT** shown, hold W/S for forward/backward or A/D for
+left/right. LingBot samples held keys at generation boundaries, so previously
+generated frames play before a turn appears. Releasing all keys sends neutral
+input. Leaving the seat restores scripted movement. **LOCAL INPUT** means the
+relay has no steering support. The viewer emits `helm-input` events on `window` with
 `detail` fields `active`, `x` (right), `y` (forward), `magnitude` (0–1) and
 `actions` (an array of WASD letters). The stick centers on key release, on
 loss of focus, and when the journal opens. The Time relay can still echo
-physical key presses for diagnostics. Neither source uses these events to
-change the exterior camera.
+physical key presses for diagnostics.
 
 ### Hyperspace and supernova
 
 Each 90-second visit ends with a 3.4-second jump across both windows. The
 shutter and steering pause during transit. Arrival reports the previous
-sector's photo result and starts a fresh 90 seconds. The relay keeps
-streaming. Reduced motion replaces the moving tunnel with a stationary
+sector's photo result and starts a fresh 90 seconds. The jump can last
+longer while the destination loads. Reduced motion replaces the moving tunnel with a stationary
 haze and suppresses bright flashes.
 
 After 120 active seconds, including jump time, a supernova interrupts the
@@ -146,9 +148,9 @@ or [test with dummy frames](../README.md#test-lingbot-mode-with-dummy-frames).
 Select the World Source at relay startup with `--mode lingbot` or `--mode time`.
 **Frame debug → World source** displays the name the relay sends. Both
 sources use the same glass projection. In LingBot mode,
-**Input debug → Relay input** reads **Local only**. You can explore during
+**Input debug → Relay input** reads **Helm ready**. You can explore during
 startup and between batches; the glass holds the last available frame.
-The relay scripts the exterior camera independently of your movement.
+Free flight in the cabin never steers the exterior camera.
 
 The bridge and lounge pick up light from the same video. The viewer
 samples the center of the source up to eight times a second and smooths
@@ -315,6 +317,14 @@ and draws them with WebGPU. On decode errors or excessive backlog it reconnects
 and starts from the new connection's first keyframe.
 
 ### Optional channels
+
+With `navigation` enabled, `firstSector` in the header identifies the
+starting preset. The helm sends `{"type":"helm","active":true,"actions":["W","D"]}`
+on input changes. An empty list is neutral; `active:false` restores autopilot.
+The viewer sends `{"type":"sector","number":2}` once the jump covers both
+windows and resends the current visit on reconnect. The relay chooses the
+corresponding preset and sends `{"type":"sector-loading"}` before the new
+frames. This renews the first-frame timeout without resetting the AV1 decoder.
 
 With `keys` enabled, the viewer sends a text message such as
 `{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.

@@ -78,7 +78,9 @@ class LingBotSoundTests(unittest.IsolatedAsyncioTestCase):
     async def test_video_only(self):
         async with asyncio.timeout(5):
             client = await self.viewer()
-            self.assertEqual(json.loads(await client.recv())["features"], [])
+            self.assertEqual(
+                json.loads(await client.recv())["features"], ["navigation"]
+            )
             await client.send('{"type":"sfx","id":1,"prompt":"alarm"}')
             await self.frames.put(b"video")
             self.assertEqual(await client.recv(), b"video")
@@ -87,7 +89,8 @@ class LingBotSoundTests(unittest.IsolatedAsyncioTestCase):
         async with asyncio.timeout(5):
             client = await self.viewer(SfxRelay("http://localhost:30002/sfx"))
             self.assertEqual(
-                json.loads(await client.recv())["features"], ["sfx", "game-sfx"]
+                json.loads(await client.recv())["features"],
+                ["navigation", "sfx", "game-sfx"],
             )
             await client.send("invalid")
             await client.send(b"ignored")

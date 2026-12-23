@@ -31,7 +31,10 @@ def init_message(seed: bytes, prompt: str, chunks: int | None) -> bytes:
     )
 
 
-def camera_event(event_id: int) -> bytes:
+def camera_event(event_id: int, actions: list[str] | None = None) -> bytes:
+    # None is autopilot. An empty list explicitly holds the camera neutral.
+    if actions is None:
+        actions = ACTIONS[(event_id - 1) % len(ACTIONS)]
     return msgspec.msgpack.encode(
         {
             "type": "event",
@@ -41,7 +44,7 @@ def camera_event(event_id: int) -> bytes:
                 "mode": "state",
                 "transitions": [
                     {
-                        "actions": ACTIONS[(event_id - 1) % len(ACTIONS)],
+                        "actions": actions,
                         "client_ts_ms": 0,
                     }
                 ],

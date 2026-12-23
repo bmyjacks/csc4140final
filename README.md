@@ -10,6 +10,23 @@ LingBot World, Qwen4 and Stable Audio all use GPU 0, including the
 Run smoke tests one at a time. Check available GPU memory before starting
 multiple models together.
 
+## Start and stop the full demo
+
+On a [prepared EC2 host](scripts/README.md#set-up-the-host-and-pull-model-weights)
+with all three models downloaded, run this from the repository root on your laptop:
+
+```sh
+python3 scripts/demo.py
+```
+
+Wait for **Ready**, then open <http://127.0.0.1:8080/>. The command starts
+Qwen4, LingBot, Stable Audio, the caption service, the AV1 relay with SFX,
+the SSH forwards and the local viewer. Press **Ctrl-C** in the same terminal
+to stop them all. The EC2 instance stays running.
+
+See [demo options and logs](scripts/README.md#run-the-full-demo) for scene
+selection, prerequisites and troubleshooting.
+
 ## Service ports
 
 | Port    | Service                           | Endpoint or usage                                                                                                              |
@@ -193,7 +210,9 @@ The relay encodes raw RGB24 with the same FFmpeg AV1 settings as clock mode.
 
 ## Run the same relay on EC2
 
-For the spaceship demo, use the [LingBot launch commands from your laptop](scripts/README.md#run-lingbot-in-the-spaceship).
+For the spaceship demo, use the [unified launcher](#start-and-stop-the-full-demo).
+The [individual launch commands](scripts/README.md#run-lingbot-in-the-spaceship)
+are also available for troubleshooting.
 The viewer detects the relay mode automatically.
 
 From a checkout under `/opt/dlami/nvme/work/` on EC2, run the relay in
@@ -205,8 +224,8 @@ uv run python -m server.relay --mode lingbot
 ```
 
 The LingBot relay and smoke test use the same starting scenes. Choose one
-at startup with `--scene`. The photo survey can advance through multiple
-sectors while the same exterior stream continues.
+at startup with `--scene`. The survey cycles through the table below,
+starting at that scene and wrapping back to Pelagos after Ember Rift.
 
 | `--scene`           | Starting image and prompt                                                      |
 | ------------------- | ------------------------------------------------------------------------------ |
@@ -218,16 +237,23 @@ sectors while the same exterior stream continues.
 uv run python -m server.relay --mode lingbot --scene lumen-shoal
 ```
 
-`--seed` and `--prompt` independently override the selected scene's image
-and description. For example, to test the original forest image, pass
+`--seed` and `--prompt` independently override the first visit's image
+and description, including on mission restart. Later visits use the presets.
+For example, to test the original forest image, pass
 `--seed server/lingbot/forest-shrine.png --prompt "A quiet forest shrine in autumn"`.
 The dummy source sends synthetic frames regardless of scene.
 
 The relay listens on EC2 loopback. LingBot mode starts generation when a
-client connects to `/frames` and runs scripted camera actions until disconnect.
+client connects to `/frames`. Take the captain's seat with **Enter** and
+hold **WASD** to control subsequent generation chunks. Release the keys for
+neutral input. Leaving the seat restores the scripted camera sequence.
+
+During hyperspace the relay opens a fresh LingBot session using the next
+seed and prompt. The same WebSocket and AV1 encoder serve both windows
+throughout the flight. The jump holds under cover until new frames arrive.
 Pass `--chunks 4` to limit each connection to four chunks. Keep the relay and
 LingBot together on the model host: 16 raw 832×480 RGB frames occupy about
-18.3 MiB. Only AV1 video travels to the viewer.
+18.3 MiB. The relay sends compressed AV1 video to the viewer.
 
 On your laptop, start the viewer and forward local port `8765` to the EC2 relay:
 

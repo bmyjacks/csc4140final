@@ -16,6 +16,8 @@ from server.lingbot.protocol import (
     decode_message,
 )
 
+from .navigation import valid_actions
+
 ROUTE = "/v1/realtime_video/generate"
 
 
@@ -68,7 +70,13 @@ async def run(port, frames, delay):
                 await send_batch(connection, frames[half:], split=True)
                 if chunks is None or chunk < chunks:
                     event = decode_message(await connection.recv())
-                    if event != decode_message(camera_event(chunk)):
+                    try:
+                        actions = event["payload"]["transitions"][0]["actions"]
+                    except (KeyError, TypeError, IndexError) as exc:
+                        raise ValueError("Missing camera actions") from exc
+                    if not valid_actions(actions) or event != decode_message(
+                        camera_event(chunk, actions)
+                    ):
                         raise ValueError(
                             f"Expected camera action for chunk {chunk + 1}"
                         )

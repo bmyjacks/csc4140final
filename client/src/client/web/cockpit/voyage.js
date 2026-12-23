@@ -4,10 +4,12 @@ import { supernova } from "./storm.js";
 const sectors = ["Pelagos", "Lumen Shoal", "Ember Rift"];
 export const duration = 90;
 
-function visit(number) {
+const route = ["pelagos", "lumen-shoal", "ember-rift"];
+
+function visit(number, offset) {
   return {
     number,
-    name: sectors[(number - 1) % sectors.length],
+    name: sectors[(offset + number - 1) % sectors.length],
     remaining: duration,
     photos: 0,
     saving: 0,
@@ -15,7 +17,8 @@ function visit(number) {
 }
 
 export function voyage({ jumpPreview = false, stormPreview = false } = {}) {
-  let sector = visit(1);
+  let offset = 0;
+  let sector = visit(1, offset);
   const first = jumpPreview ? 8 : duration;
   sector.remaining = first;
   const storm = supernova(stormPreview ? 4 : 120);
@@ -25,6 +28,10 @@ export function voyage({ jumpPreview = false, stormPreview = false } = {}) {
     storm,
     drive: jumpDrive(-1),
     departure: null,
+    startAt(scene) {
+      offset = Math.max(0, route.indexOf(scene));
+      sector.name = visit(sector.number, offset).name;
+    },
     get current() {
       return sector;
     },
@@ -46,7 +53,7 @@ export function voyage({ jumpPreview = false, stormPreview = false } = {}) {
       const changed = sector.number !== leg + 1;
       if (changed) {
         this.departure = sector;
-        sector = visit(leg + 1);
+        sector = visit(leg + 1, offset);
       }
       sector.remaining = leg
         ? Math.min(duration, (cycle - ageMs) / 1000)

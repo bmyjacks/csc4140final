@@ -13,15 +13,14 @@ export function steering(x, y) {
   return { x, y, actions, magnitude: Math.min(1, length) };
 }
 
-// This is a local control signal. No camera actions or video transforms are
-// inferred from it by the viewer.
-export function bindHelm(stations, signal) {
+export function bindHelm(stations, signal, steer) {
   const keys = new Set();
   const command = document.querySelector("#command");
   const axis = document.querySelector("#axis");
   let active = false;
   function send(x, y) {
     const input = steering(x, y);
+    steer(active, input.actions);
     stations.stick.update(input);
     axis.style.transform = `translate(${input.x * 11}px, ${-input.y * 11}px)`;
     command.textContent = input.actions.length

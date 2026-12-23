@@ -52,7 +52,7 @@ The range of directions covered by a Scene Frame. A sightline through a Window c
 A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
 **Manual Helm**:
-The pilot seat and flight stick on the bridge. While seated, the player steers locally with WASD. The stick displays that input. The World Source continues its scripted Camera Actions.
+The pilot seat and flight stick on the bridge. While seated, the player uses WASD to supply Camera Actions to a World Source that supports navigation. The stick displays the input even when steering is local.
 
 **Alice-01**:
 The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
@@ -61,7 +61,7 @@ The robot companion on the bridge who introduces the Photo Survey, gives reminde
 A mission introduced by Alice-01 in which the player aims to save at least one photograph through either Window during each Sector. Missing a photograph does not stop the survey.
 
 **Sector**:
-One numbered visit to Pelagos, Lumen Shoal or Ember Rift in the repeating Photo Survey route. The name identifies the visit independently of what appears in the Exterior View.
+One numbered visit to Pelagos, Lumen Shoal or Ember Rift in the repeating Photo Survey route. LingBot starts a new generation session for each visit. Time keeps displaying the clock.
 
 **Hyperspace Jump**:
 The transition between Sectors, visible through both Windows. The next Sector's countdown starts on arrival.

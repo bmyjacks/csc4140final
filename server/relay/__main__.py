@@ -26,16 +26,21 @@ from server.lingbot.protocol import (
     init_message,
     split_rgb_batch,
 )
-from server.lingbot.scenes import add_scene_arguments, starting_scene
+from server.lingbot.scenes import SCENES, add_scene_arguments, preset, starting_scene
 
 from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_header
 from .clock import stream_clock
 from .inputs import viewer_messages
+from .navigation import Navigation
 from .sfx import FEATURES as SFX_FEATURES
 from .sfx import SfxRelay
 
 LOG = logging.getLogger(__name__)
 MAX_BATCH_SIZE = FRAMES_PER_REQUEST * FRAME_BYTES + 64 * 1024
+
+
+class SessionBusy(ValueError):
+    """SGLang can still be releasing the previous session after socket close."""
 
 
 async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
@@ -47,6 +52,11 @@ async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
             message = decode_message(raw)
             kind = message.get("type")
             if kind == "error":
+                if (
+                    message.get("content")
+                    == "another realtime session is already active"
+                ):
+                    raise SessionBusy(message["content"])
                 raise ValueError(f"LingBot returned an error: {message}")
             if kind not in BATCH_TYPES:
                 continue
@@ -60,30 +70,68 @@ async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
             )
 
 
-async def relay_frames(client, ws_url, request, chunks):
+async def relay_frames(client, ws_url, requests, chunks, navigation):
     loop = asyncio.get_running_loop()
-    async with (
-        connect(
-            ws_url,
-            proxy=None,
-            compression=None,
-            max_size=MAX_BATCH_SIZE,
-            max_queue=2,
-            ping_timeout=COLD_START_TIMEOUT,
-        ) as upstream,
-        open_encoder() as encoder,
-    ):
-        await upstream.send(request)
+    # Keep one encoder and timestamp sequence across model sessions.
+    async with open_encoder() as encoder:
         time_base = None
+
+        async def present(frame):
+            nonlocal time_base
+            started = loop.time()
+            encoder.stdin.write(frame)
+            await encoder.stdin.drain()
+            if time_base is None:
+                time_base = await read_time_base(encoder.stdout)
+            await send_packet(client, encoder.stdout, time_base)
+            await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
+
+        previous = 1
+        while chunks is None or chunks > 0:
+            number = navigation.number
+            scene = navigation.scene
+            request = requests["initial" if number == 1 else scene]
+            if number != previous:
+                await client.send('{"type":"sector-loading"}')
+            LOG.info("Generating visit %d (%s)", number, scene)
+            for attempt in range(5):
+                try:
+                    used = await stream_visit(
+                        client, ws_url, request, chunks, navigation, number, present
+                    )
+                    break
+                except SessionBusy:
+                    if attempt == 4:
+                        raise
+                    await asyncio.sleep(0.25 * 2**attempt)
+            if chunks is not None:
+                chunks -= used
+            if navigation.number == number:
+                return
+            previous = number
+
+
+async def stream_visit(client, ws_url, request, chunks, navigation, number, present):
+    async with connect(
+        ws_url,
+        proxy=None,
+        compression=None,
+        max_size=MAX_BATCH_SIZE,
+        max_queue=2,
+        ping_timeout=COLD_START_TIMEOUT,
+    ) as upstream:
+        await upstream.send(request)
         chunk = 0
         pending = asyncio.create_task(receive_batch(upstream, COLD_START_TIMEOUT))
         try:
             while pending:
                 frames, final = await pending
+                if navigation.number != number:
+                    break
                 if final:
                     chunk += 1
                     if chunks is None or chunk < chunks:
-                        await upstream.send(camera_event(chunk))
+                        await upstream.send(camera_event(chunk, navigation.sample()))
                 # Prefetch one batch while the current one plays.
                 pending = (
                     None
@@ -91,14 +139,9 @@ async def relay_frames(client, ws_url, request, chunks):
                     else asyncio.create_task(receive_batch(upstream))
                 )
                 for frame in frames:
-                    started = loop.time()
-                    # Zero lookahead: read one packet per input, never during generation.
-                    encoder.stdin.write(frame)
-                    await encoder.stdin.drain()
-                    if time_base is None:
-                        time_base = await read_time_base(encoder.stdout)
-                    await send_packet(client, encoder.stdout, time_base)
-                    await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
+                    if navigation.number != number:
+                        return chunk
+                    await present(frame)
                 if pending and not pending.done():
                     # Suppress brief batch gaps without delaying the next frame.
                     done, _ = await asyncio.wait([pending], timeout=1)
@@ -108,21 +151,25 @@ async def relay_frames(client, ws_url, request, chunks):
             if pending:
                 pending.cancel()
                 await asyncio.gather(pending, return_exceptions=True)
+        return chunk
 
 
-async def receive_lingbot_input(client, sfx):
+async def receive_lingbot_input(client, sfx, navigation):
     async for message in viewer_messages(client):
         if sfx is not None and message.get("type") == "sfx":
             await sfx.submit(client, message)
+        else:
+            navigation.receive(message)
 
 
-def lingbot_handler(ws_url, request, chunks, sfx=None):
+def lingbot_handler(ws_url, requests, chunks, sfx=None, first="pelagos"):
     active = asyncio.Lock()
     header = stream_header(
         "LingBot",
         first_frame_timeout=COLD_START_TIMEOUT,
         frame_timeout=BATCH_TIMEOUT,
-        features=SFX_FEATURES if sfx is not None else [],
+        features=["navigation", *(SFX_FEATURES if sfx is not None else ())],
+        first_sector=first,
     )
 
     async def handle(client):
@@ -131,8 +178,11 @@ def lingbot_handler(ws_url, request, chunks, sfx=None):
             return
         async with active:
             await client.send(header)
-            relay = asyncio.create_task(relay_frames(client, ws_url, request, chunks))
-            reader = asyncio.create_task(receive_lingbot_input(client, sfx))
+            navigation = Navigation(first)
+            relay = asyncio.create_task(
+                relay_frames(client, ws_url, requests, chunks, navigation)
+            )
+            reader = asyncio.create_task(receive_lingbot_input(client, sfx, navigation))
             try:
                 done, _ = await asyncio.wait(
                     (relay, reader), return_when=asyncio.FIRST_COMPLETED
@@ -226,11 +276,15 @@ def main():
             parser.error("--chunks must be at least 1")
         path, prompt = starting_scene(args)
         try:
-            seed = path.read_bytes()
+            requests = {"initial": init_message(path.read_bytes(), prompt, args.chunks)}
+            for name in SCENES:
+                seed, prompt = preset(name)
+                requests[name] = init_message(seed.read_bytes(), prompt, args.chunks)
         except OSError as exc:
             parser.error(f"Could not read seed image: {exc}")
-        request = init_message(seed, prompt, args.chunks)
-        handler = lingbot_handler(args.ws_url, request, args.chunks, sfx)
+        handler = lingbot_handler(
+            args.ws_url, requests, args.chunks, sfx, args.scene or "pelagos"
+        )
         source = f"LingBot at {args.ws_url}, AV1"
     else:
         handler = partial(stream_clock, audio="libopus" in encoders, sfx=sfx)

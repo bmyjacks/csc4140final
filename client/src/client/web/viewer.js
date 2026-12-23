@@ -1,4 +1,4 @@
-import { connectFrames } from "./frame-feed.js";
+import { connectFrames } from "./frame-feed.js?v=p5";
 import { exterior } from "./cockpit/exterior.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
 import { createRelaySfx } from "./relay-sfx.js?v=3";
@@ -135,7 +135,7 @@ async function start() {
   const sky = exterior();
   let updateFlightStats, hud;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p4");
+    const { createHud } = await import("./hud.js?v=p5");
     document.querySelector("#flight-hint").hidden = false;
     hud = createHud(canvas, renderer, feeds.signal, sky, sounds);
     updateFlightStats = flightStats(renderer.flight.velocity);
@@ -226,7 +226,7 @@ async function start() {
       keys: relayKeys,
       text: relayText,
       audio: relayAudio,
-      ...(hud && { "game-sfx": sounds }),
+      ...(hud && { "game-sfx": sounds, navigation: hud.navigation }),
       sfx: relaySfx,
     },
     onSource(name) {

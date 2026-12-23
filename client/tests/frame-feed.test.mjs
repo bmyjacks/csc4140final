@@ -29,6 +29,11 @@ async function setup(t) {
   const channels = {
     keys: { connect: t.mock.fn(), disconnect: t.mock.fn() },
     audio: { connect: t.mock.fn(), disconnect: t.mock.fn() },
+    navigation: {
+      connect: t.mock.fn(),
+      receive: t.mock.fn(),
+      disconnect: t.mock.fn(),
+    },
   };
   class Socket extends EventTarget {
     static OPEN = 1;
@@ -82,6 +87,30 @@ async function setup(t) {
   });
   return { sockets, decoded, statuses, frames, sources, channels };
 }
+
+test("sector loading drops queued old frames and renews the first-frame deadline", async (t) => {
+  const { sockets, decoded, statuses, frames, channels } = await setup(t);
+  const [socket] = sockets;
+  socket.message(
+    JSON.stringify({
+      ...header,
+      features: ["navigation"],
+      firstSector: "ember-rift",
+    }),
+  );
+  socket.message(packet(0));
+  decoded.shift()();
+  socket.message(packet(1, false));
+  socket.message('{"type":"sector-loading"}');
+  assert.equal(channels.navigation.receive.mock.callCount(), 1);
+  decoded.shift()();
+  t.mock.timers.tick(5000);
+  assert.equal(statuses.at(-1), "PENDING");
+  socket.message(packet(2, false));
+  decoded.shift()();
+  assert.equal(statuses.at(-1), "STREAMING");
+  assert.deepEqual(frames, [0, 2]);
+});
 
 test("a new source can use the same feed, including gaps and optional features", async (t) => {
   const { sockets, decoded, statuses, frames, sources, channels } =

@@ -43,6 +43,7 @@ export async function connectFrames(
 
   let decoder;
   let awaitingKeyframe;
+  let firstFrameTimeoutMs;
   let pending = false;
   let retrying = false;
   let hasFrame = false;
@@ -72,7 +73,8 @@ export async function connectFrames(
   }
 
   function start(header, active, healthy, send, fail) {
-    healthy(header.firstFrameTimeoutMs, false);
+    firstFrameTimeoutMs = header.firstFrameTimeoutMs;
+    healthy(firstFrameTimeoutMs, false);
     awaitingKeyframe = true;
     decoder = new VideoDecoder({
       output(frame) {
@@ -99,7 +101,7 @@ export async function connectFrames(
     for (const [name, channel] of Object.entries(channels)) {
       if (header.features.includes(name)) {
         enabled.push(channel);
-        channel.connect(send);
+        channel.connect(send, header);
       }
     }
     pending = true;
@@ -161,6 +163,16 @@ export async function connectFrames(
       start(message, active, healthy, send, fail);
     } else if (message?.type === "av1-v2") {
       fail("The relay sent a second AV1 stream header.");
+    } else if (
+      message?.type === "sector-loading" &&
+      enabled.includes(channels.navigation)
+    ) {
+      // Drop outstanding old-scene callbacks, retaining the AV1 reference frames.
+      receiveTimes.clear();
+      pending = true;
+      healthy(firstFrameTimeoutMs, false);
+      showPending();
+      channels.navigation.receive(message);
     } else if (message?.type === "pending") {
       pending = true;
       showPending();

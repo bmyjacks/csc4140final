@@ -1,7 +1,8 @@
 import { bindFlight } from "./cockpit/flight.js?v=p3";
 import { survey } from "./cockpit/survey.js?v=p2";
-import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p1";
-import { bindHelm } from "./cockpit/helm.js?v=p3";
+import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p5";
+import { bindHelm } from "./cockpit/helm.js?v=p5";
+import { navigation } from "./cockpit/navigation.js";
 import { emergencyPanel } from "./cockpit/emergency.js";
 
 const briefing = [
@@ -32,7 +33,8 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     stormPreview: options.get("storm") === "preview",
   });
   const stations = renderer.stations;
-  const helm = bindHelm(stations, signal);
+  const nav = navigation(() => trip, label);
+  const helm = bindHelm(stations, signal, nav.steer);
   const emergency = emergencyPanel(stations, signal, deploy, leaveMonitor);
   const failure = $("failure");
   const seat = $("helm");
@@ -150,7 +152,10 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     stations.toggleSeat();
     if (stations.seated) {
       canvas.focus({ preventScroll: true });
-      if (!sky.paused) notify("Use WASD · Local steering");
+      if (!sky.paused)
+        notify(
+          nav.connected ? "WASD · Steer the ship" : "WASD · Local steering",
+        );
     } else resume();
   }
 
@@ -174,6 +179,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     sounds.stop();
     failure.close();
     trip = voyage();
+    nav.restart();
     log.restart();
     renderer.flight.reset();
     renderer.updateEffects(trip);
@@ -219,7 +225,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     update();
     if (trip.drive.active || stations.moving || failure.open) return;
     if (sky.paused) return notify("Resume the exterior to take a photo.");
-    if (!sky.live || status !== "STREAMING")
+    if (!sky.live || status !== "STREAMING" || nav.waiting)
       return notify("Waiting for the exterior view…");
     // Render the current pose without advancing flight. Read the canvas in
     // this same task so the browser hasn't cleared its presentation texture.
@@ -313,8 +319,10 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
 
   function update(now = performance.now()) {
     if (line < briefing.length) return;
-    const running = status === "STREAMING" && sky.live && !document.hidden;
+    const running =
+      status === "STREAMING" && sky.live && !document.hidden && !nav.waiting;
     const event = trip.update(now, running);
+    nav.update();
     if (event) sounds.play(event);
     const sector = trip.current;
     const { drive, storm } = trip;
@@ -450,6 +458,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     { once: true },
   );
   return {
+    navigation: nav,
     update,
     setStatus(next) {
       status = next;
