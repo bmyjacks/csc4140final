@@ -18,7 +18,6 @@ from server.lingbot.protocol import (
     BATCH_TIMEOUT,
     BATCH_TYPES,
     COLD_START_TIMEOUT,
-    FPS,
     FRAME_BYTES,
     FRAMES_PER_REQUEST,
     SIZE,
@@ -34,6 +33,7 @@ from .av1 import PENDING, open_encoder, read_time_base, send_packet, stream_head
 from .clock import stream_clock
 from .inputs import viewer_messages
 from .navigation import Navigation
+from .playback import RESERVE, PlaybackRate
 from .sfx import FEATURES as SFX_FEATURES
 from .sfx import SfxRelay
 
@@ -81,20 +81,17 @@ async def receive_batch(upstream, client, timeout=BATCH_TIMEOUT):
 
 
 async def relay_frames(client, ws_url, requests, chunks, navigation):
-    loop = asyncio.get_running_loop()
     # Keep one encoder and timestamp sequence across model sessions.
     async with open_encoder() as encoder:
         time_base = None
 
         async def present(frame):
             nonlocal time_base
-            started = loop.time()
             encoder.stdin.write(frame)
             await encoder.stdin.drain()
             if time_base is None:
                 time_base = await read_time_base(encoder.stdout)
             await send_packet(client, encoder.stdout, time_base)
-            await asyncio.sleep(max(0, 1 / FPS - (loop.time() - started)))
 
         previous = 1
         while chunks is None or chunks > 0:
@@ -132,35 +129,69 @@ async def stream_visit(client, ws_url, request, chunks, navigation, number, pres
     ) as upstream:
         await upstream.send(request)
         chunk = 0
-        pending = asyncio.create_task(
-            receive_batch(upstream, client, COLD_START_TIMEOUT)
-        )
+        loop = asyncio.get_running_loop()
+        rate = PlaybackRate()
+        queue = asyncio.Queue(maxsize=FRAMES_PER_REQUEST + RESERVE)
+
+        async def receive():
+            nonlocal chunk
+            started = None
+            count = 0
+            timeout = COLD_START_TIMEOUT
+            try:
+                while navigation.number == number:
+                    frames, final = await receive_batch(upstream, client, timeout)
+                    timeout = BATCH_TIMEOUT
+                    if navigation.number != number:
+                        break
+                    arrived = loop.time()
+                    count += len(frames)
+                    for frame in frames:
+                        await queue.put(frame)
+                    if not final:
+                        continue
+                    chunk += 1
+                    if chunk == chunks or navigation.number != number:
+                        break
+                    if started is not None:
+                        rate.update(count, arrived - started, queue.qsize())
+                    count = 0
+                    started = loop.time()
+                    await upstream.send(camera_event(chunk, navigation.sample()))
+            except Exception:
+                await queue.put(None)
+                raise
+            await queue.put(None)
+            # Forward trailing chunk stats while the capped stream drains.
+            if chunk == chunks:
+                await receive_batch(upstream, client)
+
+        reader = asyncio.create_task(receive())
+        deadline = loop.time()
         try:
-            while True:
-                frames, final = await pending
+            while navigation.number == number:
+                try:
+                    async with asyncio.timeout(1):
+                        frame = await queue.get()
+                except TimeoutError:
+                    await client.send(PENDING)
+                    frame = await queue.get()
+                if frame is None:
+                    if chunk != chunks:
+                        await reader
+                    break
                 if navigation.number != number:
                     break
-                if final:
-                    chunk += 1
-                    if chunks is None or chunk < chunks:
-                        await upstream.send(camera_event(chunk, navigation.sample()))
-                # Prefetch one batch while the current one plays.
-                # Stats follow the final RGB batch, including on a capped stream.
-                pending = asyncio.create_task(receive_batch(upstream, client))
-                for frame in frames:
-                    if navigation.number != number:
-                        return chunk
-                    await present(frame)
-                if chunk == chunks:
-                    break
-                if not pending.done():
-                    # Suppress brief batch gaps without delaying the next frame.
-                    done, _ = await asyncio.wait([pending], timeout=1)
-                    if not done:
-                        await client.send(PENDING)
+                # Keep a monotonic cadence without racing to catch up after gaps.
+                now = loop.time()
+                if now - deadline > rate.interval / 4:
+                    deadline = now
+                await present(frame)
+                deadline += rate.interval
+                await asyncio.sleep(max(0, deadline - loop.time()))
         finally:
-            pending.cancel()
-            await asyncio.gather(pending, return_exceptions=True)
+            reader.cancel()
+            await asyncio.gather(reader, return_exceptions=True)
         return chunk
 
 

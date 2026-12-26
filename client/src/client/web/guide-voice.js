@@ -3,7 +3,7 @@ export function guideVoice(toggle, signal, engine = window.speechSynthesis) {
   let current, message;
   const supported = !!engine && !!window.SpeechSynthesisUtterance;
   toggle.disabled = !supported;
-  toggle.checked = supported;
+  toggle.checked = false;
 
   function stop() {
     if (!current) return;
@@ -13,7 +13,7 @@ export function guideVoice(toggle, signal, engine = window.speechSynthesis) {
 
   function replay() {
     stop();
-    if (!supported || !toggle.checked || !message || document.hidden) return;
+    if (!supported || !message || document.hidden) return;
     const text = message
       .replace("Alice-01", "Alice zero one")
       .replace("WASD", "W, A, S, D")
@@ -27,7 +27,12 @@ export function guideVoice(toggle, signal, engine = window.speechSynthesis) {
     engine.speak(line);
   }
 
-  toggle.addEventListener("change", replay, { signal });
+  function autoplay() {
+    if (toggle.checked) replay();
+    else stop();
+  }
+
+  toggle.addEventListener("change", autoplay, { signal });
   document.addEventListener(
     "visibilitychange",
     () => {
@@ -39,7 +44,7 @@ export function guideVoice(toggle, signal, engine = window.speechSynthesis) {
   return {
     read(text) {
       message = text;
-      replay();
+      autoplay();
     },
     replay,
     dismiss() {

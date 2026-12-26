@@ -22,11 +22,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   const voiceToggle = $("guide-voice");
   const voice = guideVoice(voiceToggle, signal);
   voiceToggle.parentElement.hidden = false;
-  function voiceHint() {
-    $("voice-hint").hidden = !voiceToggle.checked;
-  }
-  voiceHint();
-  voiceToggle.addEventListener("change", voiceHint, { signal });
+  $("voice-hint").hidden = voiceToggle.disabled;
   const interact = $("interact");
   const alice = renderer.alice;
   const steps = $("steps");

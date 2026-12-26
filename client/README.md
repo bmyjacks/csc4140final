@@ -23,10 +23,10 @@ your current compartment, the exterior feed status, the sector and its
 photo objective. Press **H** to hide or show the HUD. The pause, photo and
 journal buttons and debug panels remain accessible.
 
-Alice-01 reads her Ship Comms captions using browser speech synthesis.
-Press **V** to hear the current line again or start speech if the browser
-blocks autoplay. Advancing or dismissing a line cuts off its voice. Toggle
-**Input debug → Alice-01 voice** independently of game sounds. HUD values,
+Alice-01 is silent by default. Press **V** to hear the current Ship Comms
+caption once using browser speech synthesis. Advancing or dismissing a line
+stops its voice. For automatic narration, enable **Input debug → Auto-read
+Alice-01 captions**. This setting is independent of game sounds. HUD values,
 alerts, journal entries and photo captions are never sent to speech synthesis.
 
 After the briefing, face Alice-01 on the bridge within 3.35 m, including
@@ -275,6 +275,13 @@ generation time in milliseconds, excluding playback pacing, video delivery
 and browser rendering. The relay forwards SGLang's `scheduler_forward_ms`
 as `{"type":"chunk-stats","generationMs":823}`. A dash means no measurement
 is available, including in Time mode. WASD lights up while keys are held.
+
+LingBot playback starts at 12 FPS. The relay adjusts between 8 and 16 FPS
+using the time from each steering event to the last RGB batch of the next
+chunk. It gradually builds up to six spare frames (about 450 ms at 13 FPS)
+to cover brief delays. This can add steering latency. A longer interruption
+or sustained delivery below 8 FPS can still cause pauses. Time mode stays
+at 16 FPS.
 
 Open **Frame debug** at bottom right for details, including the nested
 **Input debug** controls. Open [the debug view](http://127.0.0.1:8080/?debug)

@@ -30,8 +30,22 @@ function setup(t, supported = true) {
   return { controller, toggle, lines, engine, voice, document };
 }
 
+test("V reads only the current caption and leaves autoplay off", (t) => {
+  const { toggle, lines, voice } = setup(t);
+  voice.read("First");
+  voice.read("Second");
+  assert.equal(lines.length, 0);
+  voice.replay();
+  assert.equal(lines[0].text, "Second");
+  assert.equal(toggle.checked, false);
+  voice.read("Third");
+  assert.equal(voice.speaking, false);
+  assert.equal(lines.length, 1);
+});
+
 test("Alice replaces old speech and ignores late completion callbacks", (t) => {
-  const { lines, voice, engine } = setup(t);
+  const { lines, voice, engine, toggle } = setup(t);
+  toggle.checked = true;
   voice.read("Alice-01\nUse WASD.");
   assert.equal(lines[0].text, "Alice zero one Use W, A, S, D.");
   voice.read("Hold steady.");
@@ -48,6 +62,7 @@ test("Alice replaces old speech and ignores late completion callbacks", (t) => {
 test("mute, visibility and teardown stop narration without queuing missed lines", (t) => {
   const { toggle, lines, voice, document, controller } = setup(t);
   voice.read("First");
+  voice.replay();
   toggle.checked = false;
   toggle.dispatchEvent(new Event("change"));
   assert.equal(voice.speaking, false);
@@ -71,6 +86,7 @@ test("mute, visibility and teardown stop narration without queuing missed lines"
 test("no speech API leaves the guide text-only", (t) => {
   const { voice, toggle } = setup(t, false);
   voice.read("Welcome");
+  voice.replay();
   assert.equal(toggle.disabled, true);
   assert.equal(voice.speaking, false);
 });

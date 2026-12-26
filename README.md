@@ -81,7 +81,7 @@ until you stop it separately.
 | **J**                                | Open or close the Exploration Journal. Use **← / →** to turn pages.             |
 | **P**                                | Pause or resume the exterior and mission clocks. You can still walk around.     |
 | **H** / **G**                        | Toggle the mission HUD / live performance overlay independently.                |
-| **V**                                | Replay Alice-01’s current line.                                                 |
+| **V**                                | Hear Alice-01’s current line once. Alice is silent by default.                  |
 | **R** / **Home**                     | Level your view / return to the starting position on the bridge.                |
 
 **Opening the journal does not pause the countdown.** Press **P** before
