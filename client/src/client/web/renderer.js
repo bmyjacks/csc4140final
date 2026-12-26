@@ -16,11 +16,11 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p3";
+import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p4";
 import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
 import { bridgePose, createFlight } from "./cockpit/flight.js?v=p4";
 import { bindStations } from "./cockpit/stations.js?v=p3";
-import { effects } from "./cockpit/effects.js?v=p2";
+import { effects } from "./cockpit/effects.js?v=p3";
 import { compartmentAt } from "./cockpit/layout.js";
 
 const sourceHorizontalFov = 90;
@@ -109,7 +109,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
   const maxSize = device.limits.maxTextureDimension2D;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c1017);
-  const { ship, bridge, lounge } = await loadCabin(scene);
+  const { ship, bridge, lounge, lights } = await loadCabin(scene);
   const camera = new THREE.PerspectiveCamera(cameraFov, 1, 0.05, 40);
   const fixed = view === "pilot" || view === "bridge";
   camera.aspect =
@@ -237,7 +237,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     // Submit the copy now: the decoder closes the VideoFrame on return.
     renderer.initTexture(image);
     ready.value = true;
-    fx?.illuminate(frame);
+    lights.illuminate(frame);
     return { width, height };
   }
 
@@ -274,6 +274,7 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     updateEffects(trip) {
       fx.update(camera, trip);
       const storm = trip.storm;
+      lights.setExposure((1 - trip.drive.veil) * (storm.active ? 0.2 : 1));
       stations.panel.draw(
         storm.active && storm.shielded
           ? "online"

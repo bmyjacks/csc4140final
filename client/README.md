@@ -33,7 +33,8 @@ After the briefing, face Alice-01 on the bridge within 3.35 m, including
 vertical distance. Press **Enter**, click her prompt or click the robot
 for a short reminder. With the mouse locked, aim at her with the center of
 the view. You can keep walking. Timed announcements take priority. Alice
-tracks your position and gestures during transmissions. The system’s
+tracks your position and gestures during transmissions. The survey clock
+pauses while a transmission is open. The system’s
 reduced-motion setting keeps her gaze while suppressing idle motion,
 blinking, speaking gestures and light pulses.
 
@@ -169,7 +170,8 @@ sources use the same glass projection. In LingBot mode,
 startup and between batches; the glass holds the last available frame.
 Walking in the cabin never steers the exterior camera.
 
-The bridge and lounge pick up light from the same video. The viewer
+The bridge and lounge reflect the exterior color on cabin surfaces.
+Both window reflections and nearby lights use the same video. The viewer
 samples the center of the source up to eight times a second and smooths
 the color in linear light. The lighting holds between frames. Glass tint,
 the edge fade and HUD graphics stay out of the
@@ -391,11 +393,14 @@ when ready and mutes the noise and ticking only while the clip plays. The
 prompt stays in the field for a manual retry; requests are never replayed
 automatically after a disconnect.
 
-With `game-sfx` advertised, the game requests `jump`, `warning`, `shield`
-and `impact` one at a time, e.g. `{"type":"sfx","id":4294967295,"event":"jump"}`.
-The viewer caches the decoded clips for the page session. An unavailable cue
-is skipped at its deadline. To mute them or retry missing clips, toggle
-**Game sounds** under **Input debug → SFX model**.
+With `game-sfx` advertised, the game requests `jump`, `warning`, `impact`
+and `shield` one at a time, e.g. `{"type":"sfx","id":4294967295,"event":"jump"}`.
+The viewer requests a fresh impact clip for each mission and caches the other
+clips for the page session. If the impact clip is unavailable when the wave
+hits, the browser synthesizes a backup boom. Other missing cues are skipped.
+The backup also works without an SFX relay after a click or keypress in the game.
+To mute game sounds or retry missing clips, toggle **Game sounds** under
+**Frame debug → Input debug**.
 
 With `sfx` enabled, the browser sends
 `{"type":"sfx","id":1,"prompt":"Heavy stone door grinding open"}`. The ID must

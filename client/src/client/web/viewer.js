@@ -2,7 +2,7 @@ import { connectFrames } from "./frame-feed.js?v=p6";
 import { exterior } from "./cockpit/exterior.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
 import { createRelaySfx } from "./relay-sfx.js?v=3";
-import { gameSounds } from "./game-sfx.js";
+import { gameSounds } from "./game-sfx.js?v=3";
 import { createRelayText } from "./relay-text.js?v=2";
 
 const canvas = document.querySelector("#scene");
@@ -34,10 +34,6 @@ const relaySfx = createRelaySfx(
   relayAudio.setBackgroundMuted,
 );
 const relayText = createRelayText(document.querySelector("#relay-text"));
-const sounds = gameSounds(
-  document.querySelector("#game-sounds"),
-  relaySfx.setPreparing,
-);
 const keyHistory = [];
 let sendKey;
 const relayKeys = {
@@ -134,7 +130,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   for (const panel of document.querySelectorAll(".debug-panel, #input-debug"))
     panel.open = params.has("debug");
-  const { createRenderer } = await import("./renderer.js?v=p6");
+  const { createRenderer } = await import("./renderer.js?v=p7");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
@@ -147,9 +143,13 @@ async function start() {
   });
   const feeds = new AbortController();
   const sky = exterior();
-  let updateFlightStats, hud;
+  let updateFlightStats, hud, sounds;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p10");
+    const { createHud } = await import("./hud.js?v=p12");
+    sounds = gameSounds(
+      document.querySelector("#game-sounds"),
+      relaySfx.setPreparing,
+    );
     document.querySelector("#flight-hint").hidden = false;
     hud = createHud(canvas, renderer, feeds.signal, sky, sounds);
     updateFlightStats = flightStats(renderer.flight.velocity);
@@ -181,15 +181,35 @@ async function start() {
     sampledAt = now;
   }, 1000);
 
+  let frameError;
+  function reportFrameError(error) {
+    const key = `${error?.name}: ${error?.message}`;
+    if (key === frameError) return;
+    frameError = key;
+    console.error(error);
+  }
+
   function scheduleDraw() {
     if (animationFrame !== undefined) return;
     animationFrame = requestAnimationFrame((now) => {
       animationFrame = undefined;
       const dt = previousDraw === undefined ? 0 : (now - previousDraw) / 1000;
       previousDraw = now;
-      renderer.draw(dt);
-      hud?.update();
-      updateFlightStats?.(now);
+      try {
+        renderer.draw(dt);
+      } catch (error) {
+        reportFrameError(error);
+      }
+      try {
+        hud?.update();
+      } catch (error) {
+        reportFrameError(error);
+      }
+      try {
+        updateFlightStats?.(now);
+      } catch (error) {
+        reportFrameError(error);
+      }
       if (renderer.flight) scheduleDraw();
       if (!uploadedFrame) return;
       const { receivedAt, dimensions } = uploadedFrame;

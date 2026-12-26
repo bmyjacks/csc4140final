@@ -61,6 +61,9 @@ The transition between Sectors, visible through both Windows. The next Sector's 
 **Supernova**:
 An emergency in the second Sector that requires the player to activate the shields at the Equipment Room console before impact. The Sector countdown pauses until the ship recovers.
 
+**Supernova Impact**:
+The moment the Supernova’s shock wave reaches the ship. The crew hears a deep boom and a brief hull rattle whether the shields hold or the ship is destroyed.
+
 **Exploration Journal**:
 The player's collection of saved photographs and captions for one Photo Survey. Each photograph belongs to the Sector and viewpoint at the moment of capture.
 

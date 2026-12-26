@@ -101,8 +101,8 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     if (steps.hidden) {
       $("advance").textContent = "Dismiss";
       messageTimeout = setTimeout(() => {
-        if (voice.speaking) messageTimeout = setTimeout(dismiss, 3500);
-        else dismiss();
+        if (voice.speaking) messageTimeout = setTimeout(advance, 3500);
+        else advance();
       }, 5000);
     } else {
       steps.children[line].classList.add("lit");
@@ -112,8 +112,13 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   }
 
   function advance() {
+    const open = !comms.hidden;
     dismiss();
-    if (line >= briefing.length) return;
+    if (line >= briefing.length) {
+      if (open && !log.open && !trip.result && !trip.storm.active) resume();
+      updatePrompt();
+      return;
+    }
     if (++line < briefing.length) return transmit(briefing[line]);
     overlay.hidden = tools.hidden = false;
     if (preview) {
@@ -122,6 +127,8 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       toggleSeat();
     }
     update();
+    resume();
+    updatePrompt();
   }
 
   const blocked = () =>
@@ -192,7 +199,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
 
   async function restart() {
     if (!trip.result || !(await log.restart())) return;
-    sounds.stop();
+    sounds.restart();
     analysis = null;
     trip = voyage();
     nav.restart();
@@ -363,8 +370,15 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     if (line < briefing.length || trip.result) return;
     const animate = !sky.paused && !document.hidden;
     const running =
-      animate && status === "STREAMING" && sky.live && !nav.waiting;
+      animate &&
+      status === "STREAMING" &&
+      sky.live &&
+      !nav.waiting &&
+      (comms.hidden || trip.storm.active);
+    // A slow frame can cross the entire impact phase before the next draw.
+    const beforeImpact = trip.storm.remaining > 0;
     const event = trip.update(now, running, animate);
+    if (beforeImpact && trip.storm.remaining === 0) sounds.play("impact");
     if (trip.result) {
       release();
       stations.release();
@@ -372,12 +386,12 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       dismiss();
       overlay.hidden = tools.hidden = toast.hidden = interact.hidden = true;
       helmControls.hidden = $("alarm").hidden = true;
-      sounds.stop();
+      if (trip.result !== "supernova") sounds.stop();
       log.finish(trip);
       return;
     }
     nav.update();
-    if (event) sounds.play(event);
+    if (event && event !== "impact") sounds.play(event);
     const sector = trip.current;
     const { drive, storm } = trip;
     if (event === "warning" || (event === "impact" && !storm.shielded)) {

@@ -27,7 +27,10 @@ EVENTS = {
     "jump": "Spaceship hyperspace jump, rising turbine whine into a fast sweeping whoosh.",
     "warning": "Supernova warning inside a spacecraft, three urgent electronic alarm pulses.",
     "shield": "Energy shield powering on, bright electric surge settling into a low hum.",
-    "impact": "Supernova shock wave hitting a spaceship, deep boom with a short metallic rumble.",
+    "impact": (
+        "Inside a spaceship cabin, a supernova shock wave strikes immediately: "
+        "a sharp deep boom followed by a brief metallic hull rattle fading away."
+    ),
 }
 
 

@@ -31,7 +31,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=p11"></script>
+    <script type="module" src="/viewer.js?v=p13"></script>
   </head>
   <body>
     <main>
@@ -236,6 +236,10 @@
             <label hidden
               ><input id="guide-voice" type="checkbox" /> Alice-01 voice</label
             >
+            <label hidden
+              ><input id="game-sounds" type="checkbox" checked /> Game
+              sounds</label
+            >
             <details id="relay-text" hidden>
               <summary>Relay text</summary>
               <form id="relay-text-form" class="relay-form">
@@ -255,10 +259,6 @@
             </details>
             <details id="relay-sfx" open hidden>
               <summary>SFX model</summary>
-              <label hidden
-                ><input id="game-sounds" type="checkbox" checked /> Game
-                sounds</label
-              >
               <form class="relay-form">
                 <label for="sfx-prompt">SFX prompt</label>
                 <input type="text" id="sfx-prompt" required />

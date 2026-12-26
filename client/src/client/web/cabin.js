@@ -11,7 +11,7 @@ import {
   smoothstep,
 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { lighting } from "./cockpit/lighting.js";
+import { lighting } from "./cockpit/lighting.js?v=p2";
 
 function bridgeTint(glass, exterior) {
   const { x: width, y: height } = new THREE.Box3()
@@ -78,6 +78,6 @@ export async function loadCabin(scene) {
   const bridge = pane("WindowGlass", "WindowFrame");
   const lounge = pane("LoungeGlass", "LoungeWindowFrame");
   scene.add(ship);
-  lighting(scene);
-  return { ship, bridge, lounge };
+  const lights = lighting(scene, bridge, lounge);
+  return { ship, bridge, lounge, lights };
 }

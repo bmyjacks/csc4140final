@@ -1,5 +1,23 @@
 // Prepare clips before their deadlines. Never play a late reply as a new event.
-const cues = ["jump", "warning", "shield", "impact"];
+const cues = ["jump", "warning", "impact", "shield"];
+
+function backupImpact(context) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(rate * 1.4), rate);
+  const samples = buffer.getChannelData(0);
+  let phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    // Falling bass with a higher harmonic for small speakers.
+    phase += (2 * Math.PI * (54 + 110 * Math.exp(-18 * t))) / rate;
+    const boom = 0.55 * Math.sin(phase) + 0.18 * Math.sin(2 * phase);
+    const rattle =
+      0.12 * (Math.sin(2700 * t) + Math.sin(4520 * t)) * Math.sin(53 * t) ** 2;
+    const crack = 0.25 * (2 * Math.random() - 1) * Math.exp(-30 * t);
+    samples[i] = boom * Math.exp(-4 * t) + rattle * Math.exp(-6 * t) + crack;
+  }
+  return buffer;
+}
 
 export function gameSounds(toggle, setPreparing) {
   const clips = new Map();
@@ -26,29 +44,42 @@ export function gameSounds(toggle, setPreparing) {
   }
 
   function unlock(gesture) {
-    if (!send || !toggle.checked || gesture?.target.closest?.(".debug-panel"))
-      return;
+    if (!toggle.checked || gesture?.target.closest?.(".debug-panel")) return;
     try {
       context ??= new AudioContext();
       if (context.state !== "running") void context.resume().catch(() => {});
-      if (!pending && queue.length) next();
+      if (send && !pending && queue.length) next();
     } catch {
       toggle.checked = false;
     }
   }
 
-  function connect(sender) {
-    if (typeof AudioContext === "undefined") return;
-    send = sender;
+  // The mission can start before the relay handshake or without model support.
+  if (typeof AudioContext !== "undefined") {
     toggle.parentElement.hidden = false;
-    queue = missing();
-    if (context) next();
     window.addEventListener("keydown", unlock);
     window.addEventListener("click", unlock);
   }
 
+  function connect(sender) {
+    send = sender;
+    queue = missing();
+    if (context) next();
+  }
+
   function missing() {
-    return cues.filter((name) => !clips.has(name) && pending?.event !== name);
+    return cues.filter(
+      (name) => !clips.has(name) && (pending?.event !== name || pending.stale),
+    );
+  }
+
+  function restart() {
+    stop();
+    clips.delete("impact");
+    // Let the relay finish the previous mission's request before sending another.
+    if (pending?.event === "impact") pending.stale = true;
+    queue = missing();
+    if (!pending) next();
   }
 
   function stop() {
@@ -57,13 +88,13 @@ export function gameSounds(toggle, setPreparing) {
   }
 
   function disconnect(dispose = false) {
-    window.removeEventListener("keydown", unlock);
-    window.removeEventListener("click", unlock);
-    toggle.parentElement.hidden = true;
     send = undefined;
     next();
-    stop();
     if (dispose) {
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("click", unlock);
+      toggle.parentElement.hidden = true;
+      stop();
       clips.clear();
       void context?.close().catch(() => {});
     }
@@ -94,7 +125,15 @@ export function gameSounds(toggle, setPreparing) {
       void context
         .decodeAudioData(data.slice(5))
         .then((clip) => {
-          if (pending === request) clips.set(request.event, clip);
+          if (pending !== request || request.stale) return;
+          // A decoded model response can still start with silence.
+          if (request.event === "impact") {
+            const onset = clip
+              .getChannelData(0)
+              .subarray(0, clip.sampleRate * 0.15);
+            if (!onset.some((sample) => Math.abs(sample) >= 0.05)) return;
+          }
+          clips.set(request.event, clip);
         })
         .catch(() => {})
         .finally(() => {
@@ -105,15 +144,11 @@ export function gameSounds(toggle, setPreparing) {
   }
 
   function play(event) {
-    const clip = clips.get(event);
-    if (
-      !clip ||
-      !send ||
-      !toggle.checked ||
-      document.hidden ||
-      context.state !== "running"
-    )
+    if (!toggle.checked || document.hidden || context?.state !== "running")
       return;
+    let clip = clips.get(event);
+    if (!clip && event === "impact") clip = backupImpact(context);
+    if (!clip) return;
     stop();
     const source = context.createBufferSource();
     source.buffer = clip;
@@ -128,5 +163,5 @@ export function gameSounds(toggle, setPreparing) {
     source.start();
   }
 
-  return { connect, disconnect, receive, receivePacket, play, stop };
+  return { connect, disconnect, receive, receivePacket, play, stop, restart };
 }
