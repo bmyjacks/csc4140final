@@ -19,6 +19,7 @@ from server.lingbot.protocol import (
 from .navigation import valid_actions
 
 ROUTE = "/v1/realtime_video/generate"
+HELM_KEYS = {"w": "W", "s": "S", "j": "A", "l": "D"}
 
 
 async def send_batch(connection, frames, *, split):
@@ -74,8 +75,16 @@ async def run(port, frames, delay):
                         actions = event["payload"]["transitions"][0]["actions"]
                     except (KeyError, TypeError, IndexError) as exc:
                         raise ValueError("Missing camera actions") from exc
-                    if not valid_actions(actions) or event != decode_message(
-                        camera_event(chunk, actions)
+                    if event == decode_message(camera_event(chunk)):
+                        continue
+                    if not isinstance(actions, list) or any(
+                        not isinstance(key, str) or key not in HELM_KEYS
+                        for key in actions
+                    ):
+                        raise ValueError("Expected LingBot movement and yaw controls")
+                    keys = [HELM_KEYS[key] for key in actions]
+                    if not valid_actions(keys) or event != decode_message(
+                        camera_event(chunk, keys)
                     ):
                         raise ValueError(
                             f"Expected camera action for chunk {chunk + 1}"

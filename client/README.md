@@ -71,8 +71,9 @@ The flight stick and indicator show your keyboard input.
 **F** records a Helm view. Press **Enter** or click **Leave helm** to return
 to your previous position and orientation at rest.
 
-With **CAMERA INPUT** shown, hold W/S for forward/backward or A/D for
-left/right. LingBot samples held keys at generation boundaries, so previously
+With **CAMERA INPUT** shown, hold W/S to move forward/backward or A/D to
+turn left/right. Turning left moves scenery to the right. LingBot samples
+held keys at generation boundaries, so previously
 generated frames play before a turn appears. Releasing all keys sends neutral
 input. Leaving the seat restores scripted movement. **LOCAL INPUT** means the
 relay has no steering support. The viewer emits `helm-input` events on `window` with

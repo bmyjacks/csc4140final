@@ -17,18 +17,33 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
             event = decode_message(camera_event(2, nav.sample()))
             return event["payload"]["transitions"][0]["actions"]
 
-        self.assertEqual(sample(), ["W", "D"])
+        self.assertEqual(sample(), ["w", "d"])
         nav.receive({"type": "helm", "active": True, "actions": ["S", "A"]})
-        self.assertEqual(sample(), ["S", "A"])
+        self.assertEqual(sample(), ["s", "j"])
         for keys in (["Q"], ["A", "D"], ["W", "S"], ["A", "A"], "W", [None]):
             nav.receive({"type": "helm", "active": True, "actions": keys})
-            self.assertEqual(sample(), ["S", "A"])
+            self.assertEqual(sample(), ["s", "j"])
         nav.receive({"type": "helm", "active": True, "actions": ["D"]})
         nav.receive({"type": "helm", "active": True, "actions": []})
-        self.assertEqual(sample(), ["D"])
+        self.assertEqual(sample(), ["l"])
         self.assertEqual(sample(), [])
         nav.receive({"type": "helm", "active": False})
-        self.assertEqual(sample(), ["W", "D"])
+        self.assertEqual(sample(), ["w", "d"])
+
+    def test_held_helm_keys_reach_lingbot_until_neutral(self):
+        nav = Navigation("pelagos")
+        for key, action in zip("WASD", "wjsl"):
+            nav.receive({"type": "helm", "active": True, "actions": [key]})
+            for chunk in (1, 2):
+                event = decode_message(camera_event(chunk, nav.sample()))
+                self.assertEqual(event["kind"], "camera_actions")
+                self.assertEqual(event["payload"]["mode"], "state")
+                self.assertEqual(
+                    event["payload"]["transitions"][0]["actions"], [action]
+                )
+            nav.receive({"type": "helm", "active": True, "actions": []})
+            event = decode_message(camera_event(3, nav.sample()))
+            self.assertEqual(event["payload"]["transitions"][0]["actions"], [])
 
     def test_sector_rotation_and_revisits(self):
         nav = Navigation("ember-rift")

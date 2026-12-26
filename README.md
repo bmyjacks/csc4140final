@@ -247,6 +247,13 @@ The relay listens on EC2 loopback. LingBot mode starts generation when a
 client connects to `/frames`. Take the captain's seat with **Enter** and
 hold **WASD** to control subsequent generation chunks. Release the keys for
 neutral input. Leaving the seat restores the scripted camera sequence.
+The viewer sends uppercase WASD to the relay. At the helm, W/S move forward
+and backward (`w`/`s`), while A/D turn the camera left and right (`j`/`l`).
+Scripted flight keeps its sideways motion (`a`/`d`). LingBot's
+[camera transform](https://github.com/sgl-project/sglang/blob/18d1810b87b183902d357d70e200fa4756aca8c8/python/sglang/multimodal_gen/configs/pipeline_configs/lingbot_world.py#L153-L160)
+is case-sensitive. To check live steering, hold **A** for several chunks,
+release, then hold **D**. Once buffered frames play out, scenery should
+move right, settle, then move left.
 
 During hyperspace the relay opens a fresh LingBot session using the next
 seed and prompt. The same WebSocket and AV1 encoder serve both windows

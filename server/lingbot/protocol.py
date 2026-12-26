@@ -10,7 +10,9 @@ FPS = 16
 FRAMES_PER_REQUEST = 16
 COLD_START_TIMEOUT = 600
 BATCH_TIMEOUT = 60
-ACTIONS = [["W"], ["W", "D"], ["W", "A"], ["S"]]
+ACTIONS = [["w"], ["w", "d"], ["w", "a"], ["s"]]
+# Turn at the helm: lateral translation gives distant stars little parallax.
+HELM_ACTIONS = {"W": "w", "A": "j", "S": "s", "D": "l"}
 BATCH_TYPES = ("frame_batch", "frame_batch_header")
 
 
@@ -34,7 +36,9 @@ def init_message(seed: bytes, prompt: str, chunks: int | None) -> bytes:
 def camera_event(event_id: int, actions: list[str] | None = None) -> bytes:
     # None is autopilot. An empty list explicitly holds the camera neutral.
     if actions is None:
-        actions = ACTIONS[(event_id - 1) % len(ACTIONS)]
+        controls = ACTIONS[(event_id - 1) % len(ACTIONS)]
+    else:
+        controls = [HELM_ACTIONS[key] for key in actions]
     return msgspec.msgpack.encode(
         {
             "type": "event",
@@ -44,7 +48,7 @@ def camera_event(event_id: int, actions: list[str] | None = None) -> bytes:
                 "mode": "state",
                 "transitions": [
                     {
-                        "actions": actions,
+                        "actions": controls,
                         "client_ts_ms": 0,
                     }
                 ],

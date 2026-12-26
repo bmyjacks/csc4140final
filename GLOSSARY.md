@@ -43,7 +43,7 @@ The range of directions covered by a Scene Frame. A sightline through a Window c
 A movement through the outside world that guides how the scene develops, independent of Cabin Movement. A scripted Camera Action follows a preset sequence.
 
 **Manual Helm**:
-The pilot seat and flight stick on the bridge. While seated, the player uses WASD to supply Camera Actions to a World Source that supports navigation. The stick displays the input even when steering is local.
+The pilot seat and flight stick on the bridge. While seated, the player uses W/S to move forward or backward and A/D to turn the view left or right. These Camera Actions guide a World Source that supports navigation. The stick displays the input even when steering is local.
 
 **Alice-01**:
 The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
