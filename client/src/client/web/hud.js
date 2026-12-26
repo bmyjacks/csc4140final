@@ -1,7 +1,7 @@
 import { bindFlight } from "./cockpit/flight.js?v=p3";
 import { survey } from "./cockpit/survey.js?v=p2";
 import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p5";
-import { bindHelm } from "./cockpit/helm.js?v=p5";
+import { bindHelm, canSteer } from "./cockpit/helm.js?v=p6";
 import { navigation } from "./cockpit/navigation.js";
 import { emergencyPanel } from "./cockpit/emergency.js";
 import { guideVoice } from "./guide-voice.js";
@@ -165,6 +165,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     release();
     stations.toggleSeat();
     if (stations.seated) {
+      updateHelm();
       canvas.focus({ preventScroll: true });
       if (!sky.paused)
         notify(
@@ -208,6 +209,15 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       return;
     transmit(
       "Navigator, remember to take at least one photo\nin each sector before we move on.",
+    );
+  }
+
+  function updateHelm() {
+    helm.enable(
+      canSteer(stations, nav, sky, status) &&
+        !document.hidden &&
+        !log.open &&
+        !trip.drive.active,
     );
   }
 
@@ -394,13 +404,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       journalButton.disabled = storm.active;
     const unavailable = !running || drive.active || stations.moving;
     if (shutter.disabled !== unavailable) shutter.disabled = unavailable;
-    helm.enable(
-      stations.seated &&
-        !stations.moving &&
-        !log.open &&
-        running &&
-        !drive.active,
-    );
+    updateHelm();
     emergency(storm, running);
     renderer.updateEffects(trip);
     updatePrompt();

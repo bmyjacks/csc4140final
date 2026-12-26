@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nearHelm, steering } from "../src/client/web/cockpit/helm.js";
+import {
+  bindHelm,
+  canSteer,
+  nearHelm,
+  steering,
+} from "../src/client/web/cockpit/helm.js";
 import { navigation } from "../src/client/web/cockpit/navigation.js";
 import { jumpDrive } from "../src/client/web/cockpit/jump.js";
 import { voyage } from "../src/client/web/cockpit/voyage.js";
@@ -10,6 +15,45 @@ import { advance } from "../src/client/web/cockpit/motion.js";
 
 const west = { x: -1, y: 0, z: 0 };
 const consoleView = { x: -5, y: 1.582, z: 14 };
+
+test("LingBot keeps held keys and accepts changes between frame batches", (t) => {
+  globalThis.window = new EventTarget();
+  globalThis.document = { querySelector: () => ({ style: {} }) };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  const messages = [];
+  const stations = { seated: true, moving: true, stick: { update() {} } };
+  const nav = navigation(voyage, () => {});
+  nav.connect((raw) => messages.push(JSON.parse(raw)), {
+    firstSector: "pelagos",
+  });
+  const helm = bindHelm(stations, new AbortController().signal, nav.steer);
+  const sky = { live: true };
+  const update = (status) => helm.enable(canSteer(stations, nav, sky, status));
+  update("STREAMING");
+  helm.press("KeyW");
+  stations.moving = false;
+  update("PENDING");
+  helm.press("KeyD");
+  window.dispatchEvent(Object.assign(new Event("keyup"), { code: "KeyW" }));
+  update("STREAMING");
+  assert.deepEqual(
+    messages.map((m) => m.actions),
+    [[], ["W"], ["W", "D"], ["D"]],
+  );
+  assert.ok(messages.every((m) => m.active));
+  sky.paused = true;
+  update("PENDING");
+  assert.equal(messages.at(-1).active, false);
+  sky.paused = false;
+  stations.seated = false;
+  assert.equal(canSteer(stations, nav, sky, "PENDING"), false);
+  stations.seated = true;
+  nav.disconnect();
+  assert.equal(canSteer(stations, nav, sky, "PENDING"), false);
+});
 
 test("navigation switches under cover, restores the visit on reconnect and resets on restart", () => {
   let trip = voyage({ jumpPreview: true });

@@ -1,3 +1,10 @@
+export function canSteer(stations, nav, sky, status) {
+  if (!stations.seated || nav.waiting || sky.paused) return false;
+  // LingBot samples the next action before playback resumes after a gap.
+  if (nav.connected && status === "PENDING") return true;
+  return status === "STREAMING" && sky.live;
+}
+
 export function nearHelm({ x, y, z }) {
   return Math.hypot(x, y - 1.45, z + 2.49) <= 1.65;
 }
