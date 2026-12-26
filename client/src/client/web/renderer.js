@@ -16,7 +16,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p4";
+import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p5";
 import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
 import { bridgePose, createFlight } from "./cockpit/flight.js?v=p4";
 import { bindStations } from "./cockpit/stations.js?v=p3";

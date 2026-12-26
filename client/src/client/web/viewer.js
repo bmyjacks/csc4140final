@@ -130,7 +130,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   for (const panel of document.querySelectorAll(".debug-panel, #input-debug"))
     panel.open = params.has("debug");
-  const { createRenderer } = await import("./renderer.js?v=p7");
+  const { createRenderer } = await import("./renderer.js?v=p8");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,

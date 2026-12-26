@@ -31,7 +31,10 @@ _Avoid_: Screen, monitor
 The part of the outside world visible through a particular Window from the current Cabin Viewpoint. Each Window centers the same distant scene in its own direction, so a landmark can appear straight ahead through two differently oriented Windows.
 
 **Exterior Light**:
-The light cast into the bridge and crew lounge through their Windows. Its color and brightness follow the shared Scene Frame.
+The light cast into the bridge and crew lounge through their Windows, including its color reflected on nearby cabin surfaces. Its color and brightness follow the shared Scene Frame.
+
+**Cabin Interior Reflection**:
+The reflection of cabin lights and fittings on the glass of a Window.
 
 **Exterior Pause**:
 A player-controlled hold on the displayed Scene Frame and mission clocks during exploration or a Hyperspace Jump. Cabin Movement continues, and resuming brings both Windows back to the live scene.

@@ -71,8 +71,8 @@ export function lighting(scene, bridge, lounge) {
   }
 
   const measure = lightMeter();
-  const forward = new T.PointLight(0, 5, 7);
-  const aft = new T.PointLight(0, 1.2, 4);
+  const forward = new T.PointLight(0, 7, 7);
+  const aft = new T.PointLight(0, 2.4, 4);
   bridge.getWorldPosition(forward.position);
   lounge.getWorldPosition(aft.position);
   forward.position.z -= 0.7;
@@ -81,7 +81,7 @@ export function lighting(scene, bridge, lounge) {
 
   let exposure = 1;
   function reflect() {
-    sky.value.copy(forward.color).multiplyScalar(3 * exposure);
+    sky.value.copy(forward.color).multiplyScalar(7 * exposure);
   }
   return {
     illuminate(frame) {
@@ -94,8 +94,8 @@ export function lighting(scene, bridge, lounge) {
     setExposure(value) {
       if (value === exposure) return;
       exposure = value;
-      forward.intensity = 5 * exposure;
-      aft.intensity = 1.2 * exposure;
+      forward.intensity = 7 * exposure;
+      aft.intensity = 2.4 * exposure;
       reflect();
     },
   };
