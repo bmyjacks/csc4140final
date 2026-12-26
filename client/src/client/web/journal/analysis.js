@@ -1,4 +1,4 @@
-// Send only the selected still, without its original bytes, EXIF or journal
+// Send only a resized still, without its original bytes, EXIF or journal
 // metadata. The endpoint is a dedicated SSH forward, never the frames URL.
 async function thumbnail(image) {
   const bitmap = await createImageBitmap(image);
@@ -23,14 +23,14 @@ async function thumbnail(image) {
   });
 }
 
-async function describe(image) {
+async function describe(image, signal) {
   const response = await fetch("http://127.0.0.1:8766/captions", {
     method: "POST",
     body: await thumbnail(image),
     credentials: "omit",
     redirect: "error",
     referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(48000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(48000)]),
   });
   if (!response.ok) throw new Error("Analysis unavailable");
   const { caption } = await response.json();
@@ -39,21 +39,30 @@ async function describe(image) {
   return caption;
 }
 
-// Only explicit button presses enter this queue. Keep IDs rather than
-// full-size images in memory when the player turns a page or closes the book.
+// New captures and manual retries share one queue. Keep only photo IDs and
+// identity fields while waiting, so bursts don't retain full-size images.
 export function photoAnalysis(db, refresh, announce, request = describe) {
   const states = new Map();
+  let controller = new AbortController();
   let tail = Promise.resolve();
   return {
+    reset() {
+      controller.abort();
+      controller = new AbortController();
+      states.clear();
+      tail = Promise.resolve();
+    },
     state(id) {
       return states.get(id);
     },
     analyze({ id, flight, sequence }) {
       if (states.get(id)?.busy) return;
+      const { signal } = controller;
       const state = { busy: true, label: "Queued…" };
       states.set(id, state);
       refresh();
       tail = tail.then(async () => {
+        if (signal.aborted) return;
         state.label = "Analyzing…";
         refresh();
         let caption;
@@ -65,11 +74,15 @@ export function photoAnalysis(db, refresh, announce, request = describe) {
             record.sequence !== sequence
           )
             throw new Error("Photo changed");
-          caption = await request(record.image);
+          if (signal.aborted) return;
+          caption = await request(record.image, signal);
+          if (signal.aborted) return;
           await db.caption(record, caption);
+          if (signal.aborted) return;
           states.delete(id);
           announce(record, caption);
         } catch {
+          if (signal.aborted) return;
           states.set(id, {
             busy: false,
             label: "Retry",

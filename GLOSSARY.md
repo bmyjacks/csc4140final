@@ -49,22 +49,26 @@ The pilot seat and flight stick on the bridge. While seated, the player uses W/S
 The robot companion on the bridge who introduces the Photo Survey, gives reminders on request and announces approaching sector changes.
 
 **Photo Survey**:
-A mission introduced by Alice-01 in which the player aims to save at least one photograph through either Window during each Sector. Missing a photograph does not stop the survey.
+A mission spanning three Sectors and two Hyperspace Jumps. The survey fails as soon as a Sector ends without a saved photograph or a Supernova destroys the ship, and succeeds on completing the third Sector with all three photographed.
 
 **Sector**:
-One numbered visit to Pelagos, Lumen Shoal or Ember Rift in the repeating Photo Survey route. LingBot starts a new generation session for each visit. Time keeps displaying the clock.
+One of three numbered visits in a Photo Survey, each to a different destination: Pelagos, Lumen Shoal or Ember Rift.
+_Avoid_: Region
 
 **Hyperspace Jump**:
 The transition between Sectors, visible through both Windows. The next Sector's countdown starts on arrival.
 
 **Supernova**:
-A single emergency during a Photo Survey. The player must activate the shields at the Equipment Room console before impact. The Sector countdown pauses until the ship recovers.
+An emergency in the second Sector that requires the player to activate the shields at the Equipment Room console before impact. The Sector countdown pauses until the ship recovers.
 
 **Exploration Journal**:
-The player's collection of saved survey photographs across flights. Each photograph belongs to the Sector and viewpoint at the moment of capture.
+The player's collection of saved photographs and captions for one Photo Survey. Each photograph belongs to the Sector and viewpoint at the moment of capture.
+
+**Mission Report**:
+The final view of the Exploration Journal, showing the Photo Survey outcome and the photographs collected in each Sector.
 
 **Photo Analysis**:
-A player-requested AI caption describing the scenery visible through a Window in a saved survey photograph. It belongs to that photograph in the Exploration Journal and has no effect on Sector credit.
+An AI caption automatically requested for each newly saved survey photograph. It describes the scenery visible through a Window, belongs to that photograph in the Exploration Journal and has no effect on Sector credit.
 
 **Heads-Up Display (HUD)**:
 The overlay that shows the current Sector, photo objective, countdown, compartment and Exterior View status during the Photo Survey.

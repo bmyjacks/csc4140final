@@ -37,17 +37,19 @@ tracks your position and gestures during transmissions. The system’s
 reduced-motion setting keeps her gaze while suppressing idle motion,
 blinking, speaking gestures and light pulses.
 
-Each sector lasts 90 active seconds. Pelagos, Lumen Shoal and Ember Rift
-repeat in order. LingBot starts at the relay's selected scene and generates
+Each sector lasts 30 active seconds. Visit Pelagos, Lumen Shoal and Ember Rift
+once each, with two jumps between them. LingBot starts at the relay's selected scene and generates
 a new exterior for each visit. Time mode keeps the clock behind the glass
 while the survey advances locally. The countdown runs while
 the tab is visible and the feed is **STREAMING**, including while you read
 the journal. **PENDING** and **DISCONNECTED** put it on hold.
 
-Aim to save at least one photo per visit. Alice reminds you at 15 seconds
-if you still need a photo and announces the next sector at 5 seconds.
-The survey continues even if you miss a shot. Each visit starts at zero,
-including return visits to the same sector.
+Save at least one photo per sector. A sector ending without one immediately
+ends the survey with **Mission Failed — Not Enough Photos**. The deadline
+waits for photos already saving, including ones taken in the last second.
+Qwen4 captions are optional. In Sector 3, **Mission ends in** counts down
+to the result. Even with three qualifying photos, you have the full final
+sector to take more.
 
 ### Exterior Pause
 
@@ -84,13 +86,14 @@ physical key presses for diagnostics.
 
 ### Hyperspace and supernova
 
-Each 90-second visit ends with a 3.4-second jump across both windows. The
+The first two successful visits end with a 3.4-second jump across both windows. The
 shutter and steering pause during transit. Arrival reports the previous
-sector's photo result and starts a fresh 90 seconds. The jump can last
-longer while the destination loads. Reduced motion replaces the moving tunnel with a stationary
-haze and suppresses bright flashes.
+sector's photo result and starts a fresh 30 seconds. The jump can last
+longer while the destination loads. The tunnel keeps moving during loading,
+but the destination countdown waits for arrival. Reduced motion replaces
+the moving tunnel with a stationary haze and suppresses bright flashes.
 
-After 120 active seconds, including jump time, a supernova interrupts the
+After 15 active seconds in Sector 2, a supernova interrupts the
 survey once. The alarm releases the helm, closes the journal and appears
 even with the HUD hidden. You have **20 seconds** to reach the Equipment
 Room. From the bridge, go through the aft hatch and follow the passage to
@@ -100,13 +103,16 @@ or use **Deploy shields**.
 
 The bridge camera shows the shield absorbing the impact. **Esc**, **WASD**
 or **Return to console** restores your view in the Equipment Room. The
-sector countdown resumes after recovery. Missing the deadline opens
-**Restart mission**. Restarting returns to Alice’s briefing and keeps the
-live connection and saved journal photos. Hidden tabs and feed holds pause
-the jump and emergency clocks too.
+sector countdown resumes after recovery. Missing the deadline ends the
+survey with **Mission Failed — Supernova Impact**. Hidden tabs and feed
+holds pause the mission and emergency clocks.
+
+The final Exploration Journal shows the result, each sector’s photo count,
+and all saved photos. You can enlarge or download photos and review captions.
+**Play Again** clears the journal and returns to Alice’s briefing on the live connection.
 
 For a quick check after the briefing, use [jump preview](http://127.0.0.1:8080/?jump=preview)
-to start at the helm with eight seconds until the first jump, or
+to start at the helm with eight seconds to take a photo before the first jump, or
 [storm preview](http://127.0.0.1:8080/?storm=preview) for an alarm after four
 seconds. Restarting after failure restores normal timings.
 
@@ -124,17 +130,21 @@ it, then **Save image** to download it. **Esc** closes the enlarged view
 or the journal. Click the scene again to resume mouse control.
 
 Original photos and metadata stay in this browser’s IndexedDB (`alice.exploration`,
-store `photos`). Reloading starts a fresh survey and keeps the journal on
-the same origin, including the port. Clearing site data removes the photos.
-Saving or opening a photo does not send it anywhere.
+store `photos`). Opening or reloading the flight viewer clears photos and
+captions for that browser origin, including other tabs on the same port.
+Use **Save image** before reloading or choosing **Play Again** to keep a
+copy. Relay reconnects keep the journal.
+Opening a saved photo does not trigger another analysis.
 
 ### Photo Analysis
 
-With the [EC2 caption service](../scripts/README.md#run-photo-analysis-on-ec2)
-running, choose **Analyze with Qwen4** under a new or older entry. Each
-click sends a resized JPEG (up to 960 pixels on the long edge) through
-the SSH forward to EC2. The caption service processes it in memory and
-asks Qwen4 to describe the visible exterior in one English sentence.
+After each successful save, the viewer automatically sends a resized JPEG
+(up to 960 pixels on the long edge) through the SSH forward to the
+[EC2 caption service](../scripts/README.md#run-photo-analysis-on-ec2).
+Photos are analyzed in order, even with the journal closed. Older photos
+can still be submitted with **Analyze with Qwen4**. The service processes
+each image in memory and asks Qwen4 to describe the visible exterior in
+one English sentence.
 The request excludes the sector name and journal metadata.
 
 The journal saves the caption with the original entry. During the same

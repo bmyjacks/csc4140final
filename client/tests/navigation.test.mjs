@@ -75,6 +75,7 @@ test("navigation switches under cover, restores the visit on reconnect and reset
   nav.steer(true, ["A"]);
   nav.steer(false, []);
   trip.update(0, true);
+  trip.current.photos = 1;
   trip.update(8100, true);
   nav.update();
   assert.equal(messages.length, 2);
@@ -132,30 +133,64 @@ test("the jump accelerates, covers both panes, then releases without reversing",
   assert.equal(jumpDrive(3.4).veil, 0);
 });
 
+test("loading extends tunnel motion without revealing the old scene or charging the sector", () => {
+  const trip = voyage();
+  trip.update(0, true);
+  trip.current.photos = 1;
+  trip.update(30850, true);
+  const start = trip.drive.distance;
+  trip.update(30850, false, true);
+  trip.update(36850, false, true);
+  assert.ok(trip.drive.distance > start);
+  assert.equal(trip.drive.veil, 1);
+  assert.equal(trip.drive.speed, 1);
+  assert.equal(trip.current.remaining, 30);
+  trip.update(36850, false, false);
+  const paused = trip.drive.distance;
+  trip.update(46850, false, true);
+  assert.equal(trip.drive.distance, paused);
+  trip.update(47850, true);
+  const resumed = trip.drive.distance;
+  assert.ok(resumed > paused);
+  trip.update(50000, true);
+  assert.ok(trip.drive.distance > resumed);
+  assert.ok(trip.drive.veil < 1);
+  assert.equal(trip.update(50400, true), "next");
+  assert.equal(trip.current.remaining, 30);
+  trip.current.photos = 1;
+  assert.equal(trip.update(65400, true), "warning");
+  assert.ok(trip.storm.deploy(consoleView, west));
+  assert.equal(trip.update(90200, true), "clear");
+  assert.equal(trip.update(105200, true), "jump");
+  assert.equal(trip.drive.distance, 0);
+});
+
 test("a hold freezes the jump and the subsequent alarm counts jump time", () => {
   const trip = voyage();
   trip.update(0, true);
   const previous = trip.current;
-  assert.equal(trip.update(90000, true), "jump");
+  previous.photos = 1;
+  assert.equal(trip.update(30000, true), "jump");
   assert.equal(trip.departure, previous);
-  trip.update(91200, false);
+  trip.update(31200, false);
   const distance = trip.drive.distance;
-  trip.update(191200, true);
+  trip.update(131200, true);
   assert.equal(trip.drive.distance, distance);
-  assert.equal(trip.update(193400, true), "next");
-  assert.equal(trip.current.remaining, 90);
-  assert.equal(trip.update(220000, true), "warning");
+  assert.equal(trip.update(133400, true), "next");
+  assert.equal(trip.current.remaining, 30);
+  assert.equal(trip.update(148400, true), "warning");
   assert.equal(trip.storm.remaining, 20);
-  assert.equal(trip.current.remaining, 63.4);
-  trip.update(223000, false);
-  trip.update(323000, true);
+  assert.equal(trip.current.remaining, 15);
+  trip.update(151400, false);
+  trip.update(251400, true);
   assert.equal(trip.storm.remaining, 17);
-  assert.equal(trip.update(340000, true), "impact");
+  assert.equal(trip.update(268400, true), "impact");
   assert.equal(trip.storm.deploy(consoleView, west), false);
-  assert.equal(trip.update(341400, true), "failed");
+  assert.equal(trip.update(269800, true), "failed");
+  assert.equal(trip.result, "supernova");
   trip.update(900000, true);
   assert.equal(trip.storm.state, "failed");
-  assert.equal(trip.current.remaining, 63.4);
+  assert.equal(trip.current.remaining, 15);
 });
 
 test("the console checks side, height, distance, orientation and exact deadline", () => {
@@ -163,7 +198,9 @@ test("the console checks side, height, distance, orientation and exact deadline"
   trip.update(0, true);
   const storm = trip.storm;
   assert.equal(storm.deploy(consoleView, west), false);
-  trip.update(120000, true);
+  trip.current.photos = 1;
+  trip.update(30000, true);
+  trip.update(48400, true);
   for (const position of [
     { ...consoleView, y: 4 },
     { ...consoleView, x: -3 },
@@ -174,15 +211,15 @@ test("the console checks side, height, distance, orientation and exact deadline"
   const east = { x: 1, y: 0, z: 0 };
   assert.equal(storm.deploy(consoleView, east), false);
   assert.equal(storm.deploy({ ...consoleView, x: -7 }, east), false);
-  trip.update(139999, true);
+  trip.update(68399, true);
   assert.ok(storm.deploy(consoleView, west));
   assert.equal(storm.deploy(consoleView, west), false);
-  assert.equal(trip.update(140000, true), "impact");
-  assert.equal(trip.update(141400, true), "recovery");
-  assert.equal(trip.update(144800, true), "clear");
-  assert.equal(trip.current.remaining, 63.4);
-  trip.update(145800, true);
-  assert.equal(trip.current.remaining, 62.4);
+  assert.equal(trip.update(68400, true), "impact");
+  assert.equal(trip.update(69800, true), "recovery");
+  assert.equal(trip.update(73200, true), "clear");
+  assert.equal(trip.current.remaining, 15);
+  trip.update(74200, true);
+  assert.equal(trip.current.remaining, 14);
   trip.update(500000, true);
   assert.equal(storm.state, "clear");
   assert.equal(storm.active, false);

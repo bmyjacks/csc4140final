@@ -1,4 +1,4 @@
-import { photoAnalysis } from "./analysis.js";
+import { photoAnalysis } from "./analysis.js?v=2";
 
 const pad = (n) => String(n).padStart(2, "0");
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -23,7 +23,7 @@ export function spreadStart(index, count) {
   return Math.floor(Math.min(last, Math.max(0, index)) / 2) * 2;
 }
 
-export function createBook(db, announce) {
+export function createBook(db, announce, requestCaption) {
   const book = document.querySelector("#journal");
   const zoom = document.querySelector("#enlarged");
   const pages = book.querySelector("#spread");
@@ -32,6 +32,9 @@ export function createBook(db, announce) {
   const count = book.querySelector("#photo-count"),
     status = book.querySelector("#page-status");
   const error = book.querySelector("#book-error");
+  const result = book.querySelector("#mission-report");
+  const replay = book.querySelector("#restart");
+  let finished = false;
   const urls = [];
   const visible = new Map();
   const analysis = photoAnalysis(
@@ -41,6 +44,7 @@ export function createBook(db, announce) {
       else for (const render of visible.values()) render();
     },
     announce,
+    requestCaption,
   );
   let ids = [],
     page = 0,
@@ -121,7 +125,7 @@ export function createBook(db, announce) {
         ? `${state.error} Retry sends a copy to EC2.`
         : state?.busy
           ? "Qwen4 · EC2"
-          : "Sends a resized copy to EC2.";
+          : "";
     }
     visible.set(record.id, render);
     render();
@@ -151,13 +155,18 @@ export function createBook(db, announce) {
       prev.disabled = page === 0;
       next.disabled = page + 2 >= ids.length;
       if (!ids.length) {
-        status.textContent = "No photos yet";
+        status.textContent = finished ? "No photos" : "No photos yet";
         const guide = element("div", null, "empty-journal");
         guide.append(
-          element("h2", "Your first observation"),
+          element(
+            "h2",
+            finished ? "No photos saved" : "Your first observation",
+          ),
           element(
             "p",
-            "Face the bridge window or lounge porthole and press F to take a photo.",
+            finished
+              ? "Save at least one photo in each sector to complete the survey."
+              : "Face the bridge window or lounge porthole and press F to take a photo.",
           ),
         );
         pages.append(guide, leaf(null));
@@ -178,6 +187,9 @@ export function createBook(db, announce) {
     }
   }
   book.querySelector("#close").onclick = () => book.close();
+  book.oncancel = (event) => {
+    if (finished) event.preventDefault();
+  };
   book.onclose = () => {
     if (book.open) return;
     revision++;
@@ -210,11 +222,59 @@ export function createBook(db, announce) {
       return book.open;
     },
     error: report,
-    saved() {
+    finish({ result: outcome, visits, current }) {
+      finished = true;
+      if (zoom.open) zoom.close();
+      book.classList.add("finished");
+      result.hidden = replay.hidden = false;
+      result.classList.toggle("failed", outcome !== "success");
+      result.querySelector("#outcome").textContent = {
+        success: "Mission Successful",
+        photos: "Mission Failed — Not Enough Photos",
+        supernova: "Mission Failed — Supernova Impact",
+      }[outcome];
+      result.querySelector("#sector-results").replaceChildren(
+        ...visits.map(({ number, name, photos }) => {
+          const sector = element("span", name);
+          const detail =
+            number > current.number
+              ? "Not visited"
+              : photos
+                ? `✓ ${photos} ${photos === 1 ? "photo" : "photos"}`
+                : "No photos";
+          sector.append(element("small", detail));
+          return sector;
+        }),
+      );
+      if (!book.open) book.showModal();
+      book.focus();
+      follow = true;
+      show(Infinity, true);
+    },
+    async reset() {
+      replay.disabled = true;
+      try {
+        await db.clear();
+      } catch {
+        report("Could not clear the journal. Try Play Again.");
+        return false;
+      } finally {
+        replay.disabled = false;
+      }
+      finished = false;
+      analysis.reset();
+      book.close();
+      book.classList.remove("finished");
+      result.hidden = replay.hidden = true;
+      return true;
+    },
+    saved(record) {
+      analysis.analyze(record);
       if (zoom.open) refreshOnClose = true;
       else if (book.open) show(follow ? Infinity : page, true);
     },
     toggle() {
+      if (finished) return;
       if (zoom.open) zoom.close();
       if (book.open) return book.close();
       follow = true;

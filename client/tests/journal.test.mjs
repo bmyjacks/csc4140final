@@ -3,7 +3,46 @@ import assert from "node:assert/strict";
 import { captureQueue, exposure } from "../src/client/web/cockpit/survey.js";
 import { compartmentAt } from "../src/client/web/cockpit/layout.js";
 import { voyage, clockText } from "../src/client/web/cockpit/voyage.js";
-import { spreadStart } from "../src/client/web/journal/book.js";
+import { createBook, spreadStart } from "../src/client/web/journal/book.js";
+
+test("saved photos get captions automatically with the journal closed", async (t) => {
+  const dialog = {
+    open: false,
+    querySelector: () => ({}),
+    addEventListener() {},
+  };
+  globalThis.document = { querySelector: () => dialog };
+  t.after(() => delete globalThis.document);
+  const photos = new Map();
+  const db = {
+    save(photo) {
+      if (photo.sequence === 2) throw new Error("quota");
+      const id = photo.sequence + 10;
+      photos.set(id, { ...photo, id });
+      return id;
+    },
+    read: ([id]) => [photos.get(id)],
+    caption: (record, text) => (record.caption = text),
+  };
+  const captions = [];
+  const book = createBook(
+    db,
+    (record) => captions.push(record.caption),
+    async (image) => `Caption ${image}`,
+  );
+  const failures = [];
+  const queue = captureQueue(db.save, book.saved, (e) =>
+    failures.push(e.message),
+  );
+  const sector = voyage().current;
+  for (const sequence of [1, 2, 3]) {
+    const record = exposure(sector, "Bridge", "flight", sequence);
+    await queue.enqueue({ record, sector }, () => `photo ${sequence}`);
+  }
+  await new Promise(setImmediate);
+  assert.deepEqual(failures, ["quota"]);
+  assert.deepEqual(captions, ["Caption photo 1", "Caption photo 3"]);
+});
 
 test("the HUD follows the player through each hatch", () => {
   assert.equal(compartmentAt({ x: 0, z: 3.12 }), "Bridge");
@@ -36,7 +75,7 @@ test("the journal opens to the last pair, including incomplete spreads", () => {
 test("an exposure freezes the leg and viewpoint when the shutter is pressed", async () => {
   const trip = voyage();
   trip.update(0, true);
-  trip.update(89400, true);
+  trip.update(29400, true);
   const sector = trip.current;
   const record = exposure(sector, "Bridge", "test", 1);
   let saved, complete;
@@ -52,15 +91,17 @@ test("an exposure freezes the leg and viewpoint when the shutter is pressed", as
     assert.fail,
   );
   const write = queue.enqueue({ record, sector }, () => new Blob(["1"]));
-  trip.update(90400, true);
+  trip.update(30400, true);
   assert.equal(sector.saving, 1);
-  assert.equal(trip.current.saving, 0);
+  assert.equal(trip.settling, true);
+  assert.equal(trip.current, sector);
   assert.equal(sector.photos, 0);
   assert.equal(queue.count, 1);
   complete();
   await write;
   assert.equal(queue.count, 0);
   assert.equal(sector.photos, 1);
+  assert.equal(trip.update(35000, true), "jump");
   assert.equal(trip.current.photos, 0);
   assert.equal(saved.name, "Pelagos");
   assert.equal(saved.remaining, 1);
@@ -115,43 +156,79 @@ test("only active time counts and warnings fire once per threshold", () => {
   const trip = voyage();
   trip.update(0, false);
   trip.update(90000, true);
-  assert.equal(clockText(trip.current.remaining), "01:30");
+  assert.equal(clockText(trip.current.remaining), "00:30");
   trip.update(100000, false);
   trip.update(110000, false);
   trip.update(300000, true);
-  assert.equal(clockText(trip.current.remaining), "01:20");
-  assert.equal(trip.update(365000, true), "remind");
-  assert.equal(trip.update(365100, true), undefined);
-  assert.equal(trip.update(375001, true), "countdown");
+  assert.equal(clockText(trip.current.remaining), "00:20");
+  assert.equal(trip.update(305000, true), "remind");
+  assert.equal(trip.update(305100, true), undefined);
+  assert.equal(trip.update(315001, true), "countdown");
   assert.equal(clockText(trip.current.remaining), "00:05");
-  assert.equal(trip.update(380100, true), "jump");
+  trip.current.photos = 1;
+  assert.equal(trip.update(320100, true), "jump");
   assert.equal(trip.current.name, "Lumen Shoal");
-  assert.equal(trip.current.remaining, 90);
-  assert.equal(trip.update(383500, true), "next");
-  assert.ok(Math.abs(trip.current.remaining - 89.9) < 1e-6);
+  assert.equal(trip.current.remaining, 30);
+  assert.equal(trip.update(323500, true), "next");
+  assert.ok(Math.abs(trip.current.remaining - 29.9) < 1e-6);
 });
 
-test("saved and pending photos suppress reminders; revisits start fresh", () => {
+test("three photographed sectors end at the last deadline after exactly two jumps", () => {
   const trip = voyage();
   trip.update(0, true);
   trip.current.photos = 2;
-  assert.equal(trip.update(75000, true), undefined);
-  assert.equal(trip.update(85000, true), "countdown");
-  assert.equal(trip.update(90000, true), "jump");
-  assert.equal(trip.update(93400, true), "next");
-  trip.current.saving = 1;
-  assert.equal(trip.update(120000, true), "warning");
+  assert.equal(trip.update(15000, true), undefined);
+  assert.equal(trip.update(25000, true), "countdown");
+  assert.equal(trip.update(30000, true), "jump");
+  assert.equal(trip.update(33400, true), "next");
+  trip.current.photos = 1;
+  assert.equal(trip.update(48400, true), "warning");
+  assert.equal(trip.current.remaining, 15);
   assert.ok(
     trip.storm.deploy({ x: -5, y: 1.582, z: 14 }, { x: -1, y: 0, z: 0 }),
   );
-  assert.equal(trip.update(144800, true), "clear");
-  assert.equal(trip.update(193200, true), undefined);
-  assert.equal(trip.current.remaining, 15);
-  trip.update(208200, true);
+  assert.equal(trip.update(73200, true), "clear");
+  assert.equal(trip.update(88200, true), "jump");
   assert.equal(trip.current.name, "Ember Rift");
-  trip.update(301600, true);
-  assert.equal(trip.current.number, 4);
-  assert.equal(trip.current.name, "Pelagos");
-  assert.equal(trip.current.photos, 0);
-  assert.equal(trip.current.saving, 0);
+  assert.equal(trip.update(91600, true), "next");
+  assert.equal(trip.finalSector, true);
+  trip.current.photos = 1;
+  assert.equal(trip.update(121599, true), "countdown");
+  assert.equal(trip.result, null);
+  assert.equal(trip.update(121600, true), "complete");
+  assert.equal(trip.update(200000, true), undefined);
+  assert.equal(trip.result, "success");
+  assert.equal(trip.current.number, 3);
+  assert.equal(trip.drive.active, false);
+});
+
+test("a missed sector ends the survey before another jump, even after a failed save", () => {
+  for (const missed of [1, 2, 3]) {
+    const trip = voyage();
+    trip.update(0, true);
+    if (missed > 1) {
+      trip.current.photos = 3;
+      trip.update(30000, true);
+      trip.update(48400, true);
+      trip.storm.deploy({ x: -5, y: 1.582, z: 14 }, { x: -1, y: 0, z: 0 });
+      trip.update(73200, true);
+    }
+    if (missed === 3) {
+      trip.current.photos = 1;
+      trip.update(88200, true);
+      trip.update(91600, true);
+    }
+    const deadline = [30000, 88200, 121600][missed - 1];
+    if (missed === 3) {
+      trip.current.saving = 1;
+      trip.update(deadline, true);
+      assert.equal(trip.result, null);
+      trip.current.saving = 0;
+    }
+    assert.equal(trip.update(deadline, true), "failed");
+    assert.equal(trip.result, "photos");
+    assert.equal(trip.current.number, missed);
+    assert.equal(trip.drive.active, false);
+    assert.equal(trip.update(deadline + 30000, true), undefined);
+  }
 });

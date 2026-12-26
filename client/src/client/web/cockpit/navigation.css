@@ -1,6 +1,5 @@
 #helm-controls,
-#alarm,
-#failure {
+#alarm {
   font: 16px var(--mono);
   color: #eefaff;
   border: var(--edge);
@@ -23,8 +22,7 @@
   padding-left: 12px;
   min-width: 132px;
 }
-#signal small,
-#failure small {
+#signal small {
   display: block;
   color: var(--ice);
   letter-spacing: 0.09em;
@@ -49,16 +47,14 @@
   box-shadow: 0 0 8px var(--ice);
 }
 #helm,
-#alarm button,
-#restart {
+#alarm button {
   background: #17547350;
   border: var(--edge);
   border-radius: 4px;
   padding: 13px 15px;
 }
 #helm:hover,
-#alarm button:hover,
-#restart:hover {
+#alarm button:hover {
   background: #2e7d9977;
 }
 #alarm {
@@ -106,19 +102,6 @@
 #alarm:not([hidden]) ~ #toast {
   top: auto;
   bottom: 115px;
-}
-#failure {
-  max-width: min(400px, 76vw);
-  padding: 26px;
-  line-height: 1.45;
-}
-#failure h2 {
-  margin: 12px 0;
-  font-weight: 400;
-  color: #ffb47e;
-}
-#failure::backdrop {
-  background: #040b15bb;
 }
 body:has(#signal:not([hidden])) #scene {
   touch-action: none;

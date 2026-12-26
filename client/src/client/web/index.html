@@ -15,8 +15,8 @@
     <link rel="stylesheet" href="/style.css?v=survey" />
     <link rel="stylesheet" href="/cockpit/comms.css?v=alice" />
     <link rel="stylesheet" href="/cockpit/flight.css?v=p2" />
-    <link rel="stylesheet" href="/cockpit/navigation.css?v=p2" />
-    <link rel="stylesheet" href="/journal/book.css?v=p2" />
+    <link rel="stylesheet" href="/cockpit/navigation.css?v=p3" />
+    <link rel="stylesheet" href="/journal/book.css?v=p3" />
     <script type="importmap">
       {
         "imports": {
@@ -31,7 +31,7 @@
         }
       }
     </script>
-    <script type="module" src="/viewer.js?v=p8"></script>
+    <script type="module" src="/viewer.js?v=p10"></script>
   </head>
   <body>
     <main>
@@ -90,15 +90,6 @@
         <button id="return" hidden><kbd>Esc</kbd> Return to console</button>
         <i></i>
       </section>
-      <dialog id="failure" aria-labelledby="failure-title">
-        <small>ALICE-01 / MISSION REPORT</small>
-        <h2 id="failure-title">Survey interrupted</h2>
-        <p>
-          The supernova hit before the shields came online. Your saved photos
-          are still in the Exploration Journal.
-        </p>
-        <button id="restart" autofocus><kbd>Enter</kbd> Restart mission</button>
-      </dialog>
       <nav id="tools" aria-label="Survey controls" hidden>
         <button id="pause" aria-keyshortcuts="P" title="Pause exterior">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -174,7 +165,12 @@
           <button id="close" aria-label="Close journal">
             <kbd>Esc</kbd> Close
           </button>
+          <button id="restart" hidden>Play Again</button>
         </div>
+        <section id="mission-report" role="status" hidden>
+          <strong id="outcome"></strong>
+          <div id="sector-results"></div>
+        </section>
         <section id="spread" aria-label="Photographs"></section>
         <div class="book-nav">
           <button id="prev" aria-keyshortcuts="ArrowLeft">← Previous</button>

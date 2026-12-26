@@ -119,11 +119,14 @@ Start the [browser viewer](client/README.md) and open
 Click through Alice-01’s [photo survey briefing](client/README.md#photo-survey)
 or press Enter. **F** saves a photograph and **J** opens the journal.
 **P** freezes the exterior and mission clock while you explore the cabin.
-Choose **Analyze with Qwen4** on a journal entry to send a resized copy to
-EC2 for a [caption](client/README.md#photo-analysis). Saving alone stays local.
+After each save, the viewer automatically sends a resized copy to Qwen4 on
+EC2 for a [caption](client/README.md#photo-analysis). The original stays local.
 Approach the central seat and press **Enter** to take the [manual helm](client/README.md#manual-helm).
-Each survey sector ends with a hyperspace jump. When the supernova alarm
-appears, follow the directions to the Equipment Room to deploy the shields.
+Save at least one photograph in each of three 30-second sectors. Two
+hyperspace jumps connect them. In Sector 2, follow the supernova alarm
+to the Equipment Room and deploy the shields. The journal shows your
+result when the final sector ends or as soon as you fail an objective.
+**Play Again** clears the journal and starts a new survey.
 Use <http://127.0.0.1:8080/?debug> to start with both debug panels open.
 Choose the World Source when starting the relay with `--mode time` or
 `--mode lingbot`. Both use the same viewer and [AV1 protocol](client/README.md#browser-facing-protocol).
@@ -257,7 +260,8 @@ move right, settle, then move left.
 
 During hyperspace the relay opens a fresh LingBot session using the next
 seed and prompt. The same WebSocket and AV1 encoder serve both windows
-throughout the flight. The jump holds under cover until new frames arrive.
+throughout the flight. The tunnel keeps moving and covers both windows
+until the new scene starts streaming.
 Pass `--chunks 4` to limit each connection to four chunks. Keep the relay and
 LingBot together on the model host: 16 raw 832×480 RGB frames occupy about
 18.3 MiB. The relay sends compressed AV1 video to the viewer.

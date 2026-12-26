@@ -1,5 +1,5 @@
-import { archive } from "../journal/archive.js?v=p2";
-import { createBook } from "../journal/book.js?v=p2";
+import { archive } from "../journal/archive.js?v=p4";
+import { createBook } from "../journal/book.js?v=p4";
 
 export function exposure(sector, viewpoint, flight, sequence) {
   return {
@@ -59,6 +59,7 @@ export function survey(notify, announce) {
   const book = createBook(db, (record, caption) => {
     if (record.flight === flight) announce(record, caption);
   });
+  db.start().catch(() => book.error("Could not start a fresh journal."));
   const flightId = () =>
     crypto.randomUUID?.() ??
     crypto.getRandomValues(new Uint32Array(4)).join("-");
@@ -76,7 +77,7 @@ export function survey(notify, announce) {
     db.save,
     (record) => {
       notify(`Photo saved · ${record.name}`);
-      book.saved();
+      book.saved(record);
     },
     fail,
   );
@@ -85,9 +86,12 @@ export function survey(notify, announce) {
       return book.open;
     },
     toggle: book.toggle,
-    restart() {
+    finish: book.finish,
+    async restart() {
+      if (!(await book.reset())) return false;
       flight = flightId();
       sequence = 0;
+      return true;
     },
     // Copy immediately after render(), before WebGPU presents the canvas.
     capture(canvas, sector, viewpoint) {

@@ -126,7 +126,7 @@ accepts one request at a time on EC2 loopback port `8766`. Keep the model
 and caption service private. Only the caption endpoint needs forwarding.
 
 Start the viewer below. If an older client tunnel is running, restart it
-to add the caption forward. In **J → Analyze with Qwen4**, verify that the
+to add the caption forward. Take a photo with **F**, then open **J** to verify that the
 caption appears below the photograph. Stop either service to check **Retry**.
 This works with either World Source and existing entries during a video outage.
 

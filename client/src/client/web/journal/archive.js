@@ -2,6 +2,7 @@
 const store = "photos";
 export function archive() {
   let connection;
+  let fresh = true;
   function open() {
     if (connection) return connection;
     connection = new Promise((resolve, reject) => {
@@ -28,7 +29,18 @@ export function archive() {
         db.onclose = () => {
           connection = null;
         };
-        resolve(db);
+        // A storage reconnect within this viewer must preserve current photos.
+        if (!fresh) return resolve(db);
+        const reset = db.transaction(store, "readwrite");
+        reset.oncomplete = () => {
+          fresh = false;
+          resolve(db);
+        };
+        reset.onabort = () => {
+          db.close();
+          reject(reset.error || new Error("Could not clear the journal"));
+        };
+        reset.objectStore(store).clear();
       };
     }).catch((error) => {
       connection = null;
@@ -48,6 +60,8 @@ export function archive() {
     });
   }
   return {
+    start: open,
+    clear: () => transaction("readwrite", (s) => [s.clear()]),
     async save(photo) {
       const [id] = await transaction("readwrite", (s) => [s.add(photo)]);
       return id;

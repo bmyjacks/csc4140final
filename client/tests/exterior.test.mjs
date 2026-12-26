@@ -16,12 +16,13 @@ test("pause acknowledges AV1 without uploading; only a fresh upload restarts the
   assert.equal(sky.live, false);
   sky.present("first", 0, upload);
   trip.update(0, sky.live);
-  trip.update(91000, sky.live);
+  trip.current.photos = 1;
+  trip.update(31000, sky.live);
   const progress = trip.drive.progress;
   assert.ok(progress > 0);
   sky.toggle();
-  trip.update(91000, sky.live);
-  assert.equal(sky.present("delta", 92000, upload), true);
+  trip.update(31000, sky.live);
+  assert.equal(sky.present("delta", 32000, upload), true);
   trip.update(150000, sky.live);
   assert.equal(trip.drive.progress, progress);
   sky.toggle();
@@ -34,7 +35,7 @@ test("pause acknowledges AV1 without uploading; only a fresh upload restarts the
   trip.update(153000, sky.live);
   assert.equal(trip.drive.progress, progress);
   trip.update(155400, sky.live);
-  assert.equal(trip.current.remaining, 90);
+  assert.equal(trip.current.remaining, 30);
   assert.equal(trip.storm.active, false);
   assert.deepEqual(frames, [
     ["first", 0],
@@ -77,7 +78,7 @@ test("the meter samples the source center at most eight times per second and smo
   assert.equal(y + h / 2, 240);
 });
 
-test("analysis needs an explicit request, serializes clicks and announces only committed captions", async () => {
+test("analysis serializes requests, ignores duplicates and announces only committed captions", async () => {
   const sent = [],
     saved = [],
     announcements = [];
@@ -119,4 +120,33 @@ test("analysis needs an explicit request, serializes clicks and announces only c
   ]);
   await analysis.analyze({ ...records[0], flight: "different flight" });
   assert.equal(sent.length, 3);
+});
+
+test("Play Again discards queued captions and ignores late responses", async () => {
+  const sent = [];
+  const saved = [];
+  let finish;
+  const response = new Promise((resolve) => (finish = resolve));
+  const record = (id) => ({ id, flight: "old", sequence: id, image: id });
+  const analysis = photoAnalysis(
+    {
+      read: ([id]) => [record(id)],
+      caption: (photo) => saved.push(photo.id),
+    },
+    () => {},
+    () => {},
+    (image) => {
+      sent.push(image);
+      return response;
+    },
+  );
+  analysis.analyze(record(1));
+  const queued = analysis.analyze(record(2));
+  await new Promise(setImmediate);
+  analysis.reset();
+  finish("Old caption");
+  await queued;
+  assert.deepEqual(sent, [1]);
+  assert.deepEqual(saved, []);
+  assert.equal(analysis.state(1), undefined);
 });

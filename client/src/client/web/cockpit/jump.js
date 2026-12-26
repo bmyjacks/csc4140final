@@ -6,10 +6,12 @@ function smooth(start, end, t) {
 }
 
 // Both windows use the same phase and integrated travel, independent of FPS.
-export function jumpDrive(age) {
+export function jumpDrive(age, extraTravel = 0) {
   if (age < 0 || age >= jumpDuration)
     return { active: false, veil: 0, light: 0, speed: 0, distance: 0 };
   const exit = Math.max(0, age - 2.4);
+  // Loading extends the cruise without starting the exit or replaying entry.
+  age += extraTravel;
   const veil = smooth(0.12, 0.8, age) * (1 - smooth(0.08, 1, exit));
   const speed = smooth(0, 0.76, age) * (1 - smooth(0, 0.88, exit));
   const peak = (x, w) => Math.exp((-x * x) / (w * w));

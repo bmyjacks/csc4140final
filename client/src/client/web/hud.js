@@ -1,6 +1,6 @@
 import { bindFlight } from "./cockpit/flight.js?v=p4";
-import { survey } from "./cockpit/survey.js?v=p2";
-import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p5";
+import { survey } from "./cockpit/survey.js?v=p4";
+import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p8";
 import { bindHelm, canSteer } from "./cockpit/helm.js?v=p6";
 import { navigation } from "./cockpit/navigation.js";
 import { emergencyPanel } from "./cockpit/emergency.js";
@@ -9,9 +9,10 @@ import { guideVoice } from "./guide-voice.js";
 const briefing = [
   "Welcome back, Navigator. Did you sleep well?\nI’m Alice-01, your onboard robot.",
   "We’re about to explore an uncharted star system.\nReady for your first photo survey?",
-  "We jump every 90 seconds. Take a photo before each jump.\nApproach the pilot seat and press Enter to take the helm.",
+  `Two jumps, three sectors. Save a photo in each sector to succeed.\nYou have ${duration} seconds per sector. Miss one and the survey ends.`,
+  "Approach the pilot seat and press Enter to take the helm.\nIn Sector 2, listen for the supernova alarm and deploy the shields.",
   "Click the scene to explore. Use WASD to walk and the mouse to look around.\nPress F to photograph the view through either window.",
-  "I’ll save your photos in the Exploration Journal.\nPress J to open it.",
+  "I’ll send a resized copy of each photo to Qwen4 on EC2 for a caption.\nPress J to see your photos and captions in the Exploration Journal.",
 ];
 
 export function createHud(canvas, renderer, signal, sky, sounds) {
@@ -45,7 +46,6 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   const nav = navigation(() => trip, label);
   const helm = bindHelm(stations, signal, nav.steer);
   const emergency = emergencyPanel(stations, signal, deploy, leaveMonitor);
-  const failure = $("failure");
   const seat = $("helm");
   let hudHidden = false;
   let analysis;
@@ -125,7 +125,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   }
 
   const blocked = () =>
-    line < briefing.length || stations.occupied || log.open || failure.open;
+    line < briefing.length || stations.occupied || log.open || !!trip.result;
   const resume = bindFlight(
     canvas,
     renderer.flight,
@@ -190,12 +190,12 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     resume();
   }
 
-  function restart() {
+  async function restart() {
+    if (!trip.result || !(await log.restart())) return;
     sounds.stop();
-    failure.close();
+    analysis = null;
     trip = voyage();
     nav.restart();
-    log.restart();
     renderer.flight.reset();
     renderer.updateEffects(trip);
     line = 0;
@@ -245,9 +245,16 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   }
 
   function photo() {
-    if (log.open || line < briefing.length || failure.open) return;
+    if (log.open || line < briefing.length || trip.result) return;
     update();
-    if (trip.drive.active || stations.moving || failure.open) return;
+    if (
+      trip.drive.active ||
+      stations.moving ||
+      trip.result ||
+      trip.settling ||
+      trip.storm.active
+    )
+      return;
     if (sky.paused) return notify("Resume the exterior to take a photo.");
     if (!sky.live || status !== "STREAMING" || nav.waiting)
       return notify("Waiting for the exterior view…");
@@ -270,14 +277,18 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   }
 
   function togglePause() {
-    if (line < briefing.length || log.open || failure.open) return;
+    if (line < briefing.length || log.open || trip.result) return;
     // Check the deadline at the keypress, including a warning that began
     // after the last draw. The emergency cannot be paused manually.
     const now = performance.now();
     update(now);
     if (
+      trip.result ||
+      trip.settling ||
       trip.storm.active ||
-      (!sky.paused && (status !== "STREAMING" || !sky.live))
+      (!sky.paused &&
+        !trip.drive.active &&
+        (status !== "STREAMING" || !sky.live))
     )
       return;
     sky.toggle();
@@ -299,7 +310,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       event.target.closest?.("input, textarea, [contenteditable]")
     )
       return;
-    if (failure.open) return;
+    if (trip.result) return;
     if (event.code === "KeyV" && !event.repeat && !comms.hidden && !log.open) {
       voice.replay();
       return;
@@ -349,75 +360,93 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
   }
 
   function update(now = performance.now()) {
-    if (line < briefing.length) return;
+    if (line < briefing.length || trip.result) return;
+    const animate = !sky.paused && !document.hidden;
     const running =
-      status === "STREAMING" && sky.live && !document.hidden && !nav.waiting;
-    const event = trip.update(now, running);
+      animate && status === "STREAMING" && sky.live && !nav.waiting;
+    const event = trip.update(now, running, animate);
+    if (trip.result) {
+      release();
+      stations.release();
+      renderer.flight.velocity.set(0, 0, 0);
+      dismiss();
+      overlay.hidden = tools.hidden = toast.hidden = interact.hidden = true;
+      helmControls.hidden = $("alarm").hidden = true;
+      sounds.stop();
+      log.finish(trip);
+      return;
+    }
     nav.update();
     if (event) sounds.play(event);
     const sector = trip.current;
     const { drive, storm } = trip;
-    if (
-      event === "warning" ||
-      event === "failed" ||
-      (event === "impact" && !storm.shielded)
-    ) {
+    if (event === "warning" || (event === "impact" && !storm.shielded)) {
       if (log.open) log.toggle();
       dismiss();
       toast.hidden = true;
       stations.release();
-      if (event === "failed") {
-        release();
-        renderer.flight.velocity.set(0, 0, 0);
-        failure.showModal();
-      } else resume();
+      resume();
     } else if (event === "clear") {
       if (stations.monitor) leaveMonitor();
       if (!hudHidden)
-        transmit("The shields held, Navigator.\nWe can resume the survey.");
+        transmit(
+          sector.photos || sector.saving
+            ? "The shields held, Navigator.\nWe can resume the survey."
+            : "The shields held, Navigator.\nYou have 15 seconds to photograph this sector.",
+        );
     } else if (event === "jump") {
       dismiss();
       toast.hidden = true;
     } else if (event === "next") {
       dismiss();
-      const previous = trip.departure;
-      const result = previous.photos
-        ? "photographed"
-        : previous.saving
-          ? "saving photo…"
-          : "missed";
       if (!hudHidden)
-        notify(`Entering ${sector.name} · ${previous.name} ${result}`);
+        notify(`Entering ${sector.name} · ${trip.departure.name} photographed`);
     } else if (!overlay.hidden && !log.open && event === "remind") {
       transmit(
         "Fifteen seconds left, Navigator.\nWe still need a photo of this sector.",
       );
     } else if (!overlay.hidden && !log.open && event === "countdown") {
-      transmit("Jump in five seconds. Hold steady.");
+      transmit(
+        trip.finalSector
+          ? "Mission ends in five seconds."
+          : "Jump in five seconds. Hold steady.",
+      );
     }
     show(overlay, !hudHidden && !storm.active);
-    show(tools, !failure.open);
+    show(tools, true);
     updateAnalysis();
-    const locked = storm.active || (!sky.paused && !running);
+    const locked =
+      trip.settling ||
+      storm.active ||
+      (!sky.paused && !drive.active && !running);
     if (pause.disabled !== locked) pause.disabled = locked;
     if (journalButton.disabled !== storm.active)
       journalButton.disabled = storm.active;
-    const unavailable = !running || drive.active || stations.moving;
+    const unavailable =
+      !running ||
+      drive.active ||
+      stations.moving ||
+      trip.settling ||
+      storm.active;
     if (shutter.disabled !== unavailable) shutter.disabled = unavailable;
     updateHelm();
     emergency(storm, running);
     renderer.updateEffects(trip);
     updatePrompt();
     const time = drive.active ? "JUMP" : clockText(sector.remaining);
-    const phase = sky.paused
-      ? "PAUSED"
-      : !running
-        ? "ON HOLD"
+    const phase = trip.settling
+      ? "SAVING PHOTOS"
+      : sky.paused
+        ? "PAUSED"
         : drive.active
           ? "IN TRANSIT"
-          : "NEXT JUMP";
+          : !running
+            ? "ON HOLD"
+            : trip.finalSector
+              ? "MISSION ENDS IN"
+              : "NEXT JUMP";
     label("zone", renderer.compartment);
-    label("sector", `SECTOR ${String(sector.number).padStart(2, "0")}`);
+    label("sector", `SECTOR ${sector.number}/${trip.visits.length}`);
     label("world", sector.name);
     label(
       "quota",
@@ -463,7 +492,6 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
     { signal },
   );
   seat.addEventListener("click", toggleSeat, { signal });
-  failure.addEventListener("cancel", (e) => e.preventDefault(), { signal });
   $("restart").addEventListener("click", restart, { signal });
   shutter.addEventListener("click", photo, { signal });
   pause.addEventListener("click", togglePause, { signal });
@@ -476,7 +504,6 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       dismiss();
       voiceToggle.parentElement.hidden = true;
       helm.enable(false);
-      failure.close();
       $("alarm").hidden = true;
       clearTimeout(toastTimeout);
       overlay.hidden = tools.hidden = toast.hidden = true;

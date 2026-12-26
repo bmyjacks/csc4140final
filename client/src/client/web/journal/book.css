@@ -30,6 +30,58 @@
 #journal[open] {
   display: grid;
 }
+#journal.finished {
+  grid-template-rows: 8.4% auto minmax(0, 1fr) 11.8%;
+}
+#journal.finished :is(#close, #book-clock) {
+  display: none;
+}
+#journal #restart {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--ice);
+  border-color: currentColor;
+}
+#mission-report:not([hidden]) {
+  width: var(--book-width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  padding-block: 1.6dvh;
+}
+#outcome {
+  font-size: 1.24em;
+  color: #88f3d1;
+}
+#mission-report.failed #outcome {
+  color: #ffb47e;
+}
+#sector-results {
+  display: flex;
+  gap: 1.4em;
+}
+#sector-results span {
+  display: grid;
+  gap: 0.15em;
+}
+#sector-results small {
+  color: #a0dcf8;
+}
+@media (max-width: 760px) {
+  #sector-results {
+    width: 100%;
+    gap: 0.5em;
+    justify-content: space-between;
+  }
+  #journal.finished #photo-count {
+    display: none;
+  }
+  #journal #restart {
+    padding: 0.5em;
+  }
+}
 #journal button:not(.print),
 #enlarged button,
 #enlarged a {

@@ -16,7 +16,7 @@ export function canDeploy(position, forward) {
   );
 }
 
-export function supernova(trigger = 120) {
+export function supernova(trigger) {
   let deployedAt;
   return {
     age: -trigger,
