@@ -96,17 +96,6 @@ header {
   letter-spacing: 0.065em;
   line-height: 1.16;
 }
-#track {
-  margin-top: 4px;
-  height: 3px;
-  background: #bde2ff30;
-}
-#track div {
-  height: 100%;
-  background: var(--ice);
-  box-shadow: 0 0 8px var(--ice);
-  transform-origin: left;
-}
 #timer.urgent {
   --ice: #ffb971;
   color: var(--ice);

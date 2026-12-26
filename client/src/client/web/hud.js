@@ -480,8 +480,6 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       "urgent",
       !drive.active && sector.remaining <= 15,
     );
-    $("track").firstElementChild.style.transform =
-      `scaleX(${drive.active ? drive.progress : sector.remaining / duration})`;
   }
 
   for (const _ of briefing) steps.append(document.createElement("i"));

@@ -145,7 +145,7 @@ async function start() {
   const sky = exterior();
   let updateFlightStats, hud, sounds;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p12");
+    const { createHud } = await import("./hud.js?v=p13");
     sounds = gameSounds(
       document.querySelector("#game-sounds"),
       relaySfx.setPreparing,
