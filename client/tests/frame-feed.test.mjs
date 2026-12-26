@@ -26,6 +26,7 @@ async function setup(t) {
   const statuses = [];
   const frames = [];
   const sources = [];
+  const timings = [];
   const channels = {
     keys: { connect: t.mock.fn(), disconnect: t.mock.fn() },
     audio: { connect: t.mock.fn(), disconnect: t.mock.fn() },
@@ -81,12 +82,26 @@ async function setup(t) {
     signal: controller.signal,
     channels,
     onSource: (name) => sources.push(name),
+    onGeneration: (ms) => timings.push(ms),
     onStatus: (status) => statuses.push(status),
     onFrame: (frame) => frames.push(frame.timestamp),
     onBytes() {},
   });
-  return { sockets, decoded, statuses, frames, sources, channels };
+  return { sockets, decoded, statuses, frames, sources, channels, timings };
 }
+
+test("generation timings clear on sector changes and disconnect", async (t) => {
+  const { sockets, timings } = await setup(t);
+  const [socket] = sockets;
+  socket.message(JSON.stringify({ ...header, features: ["navigation"] }));
+  for (const generationMs of [823, "invalid", -1, null])
+    socket.message(JSON.stringify({ type: "chunk-stats", generationMs }));
+  assert.deepEqual(timings, [823]);
+  socket.message('{"type":"sector-loading"}');
+  socket.message('{"type":"chunk-stats","generationMs":710}');
+  socket.close();
+  assert.deepEqual(timings, [823, null, 710, null]);
+});
 
 test("sector loading drops queued old frames and renews the first-frame deadline", async (t) => {
   const { sockets, decoded, statuses, frames, channels } = await setup(t);

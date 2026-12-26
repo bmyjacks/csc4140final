@@ -1,4 +1,4 @@
-import { connectFrames } from "./frame-feed.js?v=p5";
+import { connectFrames } from "./frame-feed.js?v=p6";
 import { exterior } from "./cockpit/exterior.js";
 import { createRelayAudio } from "./relay-audio.js?v=3";
 import { createRelaySfx } from "./relay-sfx.js?v=3";
@@ -11,6 +11,15 @@ const worldSource = document.querySelector("#world-source");
 const localClock = document.querySelector("#local-clock");
 const frameEndpoint = document.querySelector("#frame-endpoint");
 const frameFps = document.querySelector("#frame-fps");
+const liveFps = document.querySelector("#live-fps");
+const generation = document.querySelector("#generation");
+const overlay = document.querySelector("#performance");
+const keycaps = new Map(
+  Array.from(document.querySelectorAll("#held-keys kbd"), (key) => [
+    `Key${key.textContent}`,
+    key,
+  ]),
+);
 const frameBitrate = document.querySelector("#frame-bitrate");
 const frameSize = document.querySelector("#frame-size");
 const frameDelay = document.querySelector("#frame-delay");
@@ -46,11 +55,16 @@ function recordKey(event) {
   if (
     event.target instanceof HTMLTextAreaElement ||
     event.target instanceof HTMLInputElement ||
-    event.target.closest?.("dialog")
+    event.target.closest?.("dialog, [contenteditable]")
   )
     return;
   if (event.repeat || event.isComposing) return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.code === "KeyG") {
+    overlay.hidden = !overlay.hidden;
+    return;
+  }
+  keycaps.get(event.code)?.classList.add("pressed");
   const key = event.key.toUpperCase();
   if (!["W", "A", "S", "D"].includes(key)) return;
 
@@ -118,7 +132,7 @@ function flightStats(velocity) {
 async function start() {
   showSceneStatus("PENDING", "Loading spaceship…");
   const params = new URLSearchParams(location.search);
-  for (const panel of document.querySelectorAll(".debug-panel"))
+  for (const panel of document.querySelectorAll(".debug-panel, #input-debug"))
     panel.open = params.has("debug");
   const { createRenderer } = await import("./renderer.js?v=p6");
   const frameStream = framesURL();
@@ -155,7 +169,8 @@ async function start() {
     relayAudio.sample(now, elapsed);
     const fps = ((1000 * drawnFrames) / elapsed).toFixed(1);
     const bitrate = `${((8 * receivedBytes) / elapsed).toFixed(1)} Kbps`;
-    if (frameFps.textContent !== fps) frameFps.textContent = fps;
+    if (frameFps.textContent !== fps)
+      liveFps.textContent = frameFps.textContent = fps;
     if (frameBitrate.textContent !== bitrate)
       frameBitrate.textContent = bitrate;
     if (lastDrawnAt !== undefined) {
@@ -212,7 +227,7 @@ async function start() {
     window.removeEventListener("resize", scheduleDraw);
     cancelAnimationFrame(animationFrame);
     clearInterval(statsTimer);
-    frameFps.textContent = "0.0";
+    liveFps.textContent = frameFps.textContent = "0.0";
     frameBitrate.textContent = "0.0 Kbps";
     fail("WebGPU device lost. Reload the page to reconnect.");
   });
@@ -234,6 +249,9 @@ async function start() {
       inputRelayStatus.textContent = "Local only";
     },
     onFrame: presentFrame,
+    onGeneration(ms) {
+      generation.textContent = ms === null ? "—" : `${Math.round(ms)} ms`;
+    },
     onBytes(count) {
       receivedBytes += count;
     },
@@ -244,7 +262,7 @@ async function start() {
       inputRelayStatus.textContent = "Unavailable";
       drawnFrames = 0;
       receivedBytes = 0;
-      frameFps.textContent = "0.0";
+      liveFps.textContent = frameFps.textContent = "0.0";
       frameBitrate.textContent = "0.0 Kbps";
     },
   });
@@ -257,5 +275,13 @@ function fail(message) {
 }
 
 window.addEventListener("keydown", recordKey);
+window.addEventListener("keyup", (event) =>
+  keycaps.get(event.code)?.classList.remove("pressed"),
+);
+function clearKeys() {
+  for (const key of keycaps.values()) key.classList.remove("pressed");
+}
+window.addEventListener("blur", clearKeys);
+document.addEventListener("visibilitychange", clearKeys);
 updateLocalClock();
 start().catch((error) => fail(error.message));

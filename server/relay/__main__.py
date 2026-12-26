@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import json
 import logging
+import math
 import subprocess
 from functools import partial
 from http import HTTPStatus
@@ -43,7 +45,7 @@ class SessionBusy(ValueError):
     """SGLang can still be releasing the previous session after socket close."""
 
 
-async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
+async def receive_batch(upstream, client, timeout=BATCH_TIMEOUT):
     async with asyncio.timeout(timeout):
         while True:
             raw = await upstream.recv()
@@ -51,6 +53,14 @@ async def receive_batch(upstream, timeout=BATCH_TIMEOUT):
                 continue
             message = decode_message(raw)
             kind = message.get("type")
+            if kind == "chunk_stats":
+                # SGLang measures generation before playback pacing and RGB writes.
+                ms = message.get("scheduler_forward_ms")
+                if type(ms) in (int, float) and math.isfinite(ms) and ms >= 0:
+                    await client.send(
+                        json.dumps({"type": "chunk-stats", "generationMs": round(ms)})
+                    )
+                continue
             if kind == "error":
                 if (
                     message.get("content")
@@ -122,9 +132,11 @@ async def stream_visit(client, ws_url, request, chunks, navigation, number, pres
     ) as upstream:
         await upstream.send(request)
         chunk = 0
-        pending = asyncio.create_task(receive_batch(upstream, COLD_START_TIMEOUT))
+        pending = asyncio.create_task(
+            receive_batch(upstream, client, COLD_START_TIMEOUT)
+        )
         try:
-            while pending:
+            while True:
                 frames, final = await pending
                 if navigation.number != number:
                     break
@@ -133,24 +145,22 @@ async def stream_visit(client, ws_url, request, chunks, navigation, number, pres
                     if chunks is None or chunk < chunks:
                         await upstream.send(camera_event(chunk, navigation.sample()))
                 # Prefetch one batch while the current one plays.
-                pending = (
-                    None
-                    if chunk == chunks
-                    else asyncio.create_task(receive_batch(upstream))
-                )
+                # Stats follow the final RGB batch, including on a capped stream.
+                pending = asyncio.create_task(receive_batch(upstream, client))
                 for frame in frames:
                     if navigation.number != number:
                         return chunk
                     await present(frame)
-                if pending and not pending.done():
+                if chunk == chunks:
+                    break
+                if not pending.done():
                     # Suppress brief batch gaps without delaying the next frame.
                     done, _ = await asyncio.wait([pending], timeout=1)
                     if not done:
                         await client.send(PENDING)
         finally:
-            if pending:
-                pending.cancel()
-                await asyncio.gather(pending, return_exceptions=True)
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
         return chunk
 
 

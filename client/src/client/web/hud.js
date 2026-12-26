@@ -227,7 +227,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
       (stations.seated || (!trip.drive.active && stations.nearby));
     show(helmControls, showHelm);
     if (seat.disabled !== stations.moving) seat.disabled = stations.moving;
-    label("drive", stations.seated ? "MANUAL HELM" : "ZERO GRAVITY");
+    show($("drive"), stations.seated);
     label("helm-action", stations.seated ? "Leave helm" : "Take the helm");
     show($("signal"), stations.seated && !trip.drive.active && sky.live);
     show($("hints"), !showHelm && !trip.drive.active);

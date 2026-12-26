@@ -265,10 +265,18 @@ two wings so they occlude it at oblique angles. The pilot and bridge presets
 still fit the crop to the original bridge opening. See the
 [texture credits](src/client/web/cockpit/maps/SOURCES.md) for asset sources.
 
-## Debug panels
+## Live performance and diagnostics
 
-The two panels start collapsed. Click a heading to expand it, or open
-[the debug view](http://127.0.0.1:8080/?debug) to expand both at startup.
+Press **G** to toggle the top-right overlay. **FPS** counts newly drawn
+video frames per second. **Generation** shows the latest LingBot chunk's
+generation time in milliseconds, excluding playback pacing, video delivery
+and browser rendering. The relay forwards SGLang's `scheduler_forward_ms`
+as `{"type":"chunk-stats","generationMs":823}`. A dash means no measurement
+is available, including in Time mode. WASD lights up while keys are held.
+
+Open **Frame debug** at bottom right for details, including the nested
+**Input debug** controls. Open [the debug view](http://127.0.0.1:8080/?debug)
+to expand both sections at startup.
 
 The **Frame debug** panel shows the relay endpoint and latest frame dimensions,
 plus:
@@ -344,7 +352,7 @@ With `keys` enabled, the viewer sends a text message such as
 `{"type":"key","key":"W"}` for each WASD key press, ignoring auto-repeat.
 Time mode draws the last five presses for that connection into the streamed
 frames.
-The separate **Input debug** panel shows the last five presses detected by
+The **Input debug** section shows the last five presses detected by
 the browser, even with no relay, and whether the relay accepts key input.
 Compare it with the list drawn into the clock frames. The browser history
 survives a reconnection; the relay starts a fresh history for each connection.

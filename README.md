@@ -127,7 +127,9 @@ hyperspace jumps connect them. In Sector 2, follow the supernova alarm
 to the Equipment Room and deploy the shields. The journal shows your
 result when the final sector ends or as soon as you fail an objective.
 **Play Again** clears the journal and starts a new survey.
-Use <http://127.0.0.1:8080/?debug> to start with both debug panels open.
+Press **G** to toggle the live FPS, LingBot generation time and WASD overlay.
+Open **Frame debug → Input debug** at bottom right for input settings, or
+use <http://127.0.0.1:8080/?debug> to expand both sections at startup.
 Choose the World Source when starting the relay with `--mode time` or
 `--mode lingbot`. Both use the same viewer and [AV1 protocol](client/README.md#browser-facing-protocol).
 Update the relay, viewer, and probe together: `av1-v2` replaces the earlier

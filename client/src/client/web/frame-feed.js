@@ -29,7 +29,7 @@ function validHeader(message) {
 // rejects it without extending the stream's watchdog.
 export async function connectFrames(
   url,
-  { signal, channels, onSource, onStatus, onFrame, onBytes },
+  { signal, channels, onSource, onStatus, onFrame, onBytes, onGeneration },
 ) {
   const supported =
     typeof VideoDecoder !== "undefined" &&
@@ -52,6 +52,7 @@ export async function connectFrames(
   const receiveTimes = new Map();
 
   function disconnect(dispose = false) {
+    onGeneration?.(null);
     if (decoder && decoder.state !== "closed") decoder.close();
     decoder = undefined;
     receiveTimes.clear();
@@ -163,11 +164,15 @@ export async function connectFrames(
       start(message, active, healthy, send, fail);
     } else if (message?.type === "av1-v2") {
       fail("The relay sent a second AV1 stream header.");
+    } else if (message?.type === "chunk-stats") {
+      const ms = message.generationMs;
+      if (Number.isFinite(ms) && ms >= 0) onGeneration?.(ms);
     } else if (
       message?.type === "sector-loading" &&
       enabled.includes(channels.navigation)
     ) {
       // Drop outstanding old-scene callbacks, retaining the AV1 reference frames.
+      onGeneration?.(null);
       receiveTimes.clear();
       pending = true;
       healthy(firstFrameTimeoutMs, false);

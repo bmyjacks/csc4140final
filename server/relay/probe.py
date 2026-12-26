@@ -46,9 +46,10 @@ def main():
             for number in range(1, args.frames + 1):
                 deadline = perf_counter() + timeout
                 frame = relay.recv(timeout=timeout)
-                while isinstance(frame, str) and json.loads(frame) == {
-                    "type": "pending"
-                }:
+                while isinstance(frame, str) and json.loads(frame).get("type") in (
+                    "pending",
+                    "chunk-stats",
+                ):
                     frame = relay.recv(timeout=max(0, deadline - perf_counter()))
                 timeout = config["frameTimeoutMs"] / 1000
                 elapsed = perf_counter() - started

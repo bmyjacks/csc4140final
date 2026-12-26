@@ -1,15 +1,45 @@
 """Navigation state, camera command encoding and upstream session turnover."""
 
+import json
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from server.lingbot.protocol import camera_event, decode_message
+import msgspec.msgpack
 
-from .__main__ import SessionBusy, relay_frames
+from server.lingbot.protocol import FRAME_BYTES, camera_event, decode_message
+
+from .__main__ import SessionBusy, receive_batch, relay_frames
 from .navigation import Navigation
 
 
 class NavigationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_generation_time_excludes_output_pacing_and_preserves_rgb(self):
+        upstream, client = AsyncMock(), AsyncMock()
+        stats = {"type": "chunk_stats", "chunk_total_ms": 1400}
+        rgb = bytes(FRAME_BYTES)
+        upstream.recv.side_effect = [
+            msgspec.msgpack.encode({**stats, "scheduler_forward_ms": value})
+            for value in (None, -1, float("nan"), 823)
+        ] + [
+            msgspec.msgpack.encode(
+                {
+                    "type": "frame_batch_header",
+                    "num_frames": 1,
+                    "content_type": "application/x-raw-rgb",
+                    "total_size": len(rgb),
+                }
+            ),
+            rgb,
+        ]
+        frames, final = await receive_batch(upstream, client)
+        self.assertTrue(final)
+        self.assertEqual(frames, [rgb])
+        client.send.assert_awaited_once()
+        self.assertEqual(
+            json.loads(client.send.await_args.args[0]),
+            {"type": "chunk-stats", "generationMs": 823},
+        )
+
     def test_helm_overrides_script_until_release(self):
         nav = Navigation("pelagos")
 

@@ -20,13 +20,70 @@ body {
   display: block;
 }
 
+#performance {
+  position: fixed;
+  top: var(--inset);
+  right: var(--inset);
+  pointer-events: none;
+  font: 14px/1.4 var(--mono);
+  color: #cce8fa;
+  background: var(--glass);
+  border: var(--edge);
+  border-radius: 5px;
+  padding: 10px 14px;
+  width: 148px;
+}
+#survey:not([hidden]) ~ #performance {
+  top: calc(var(--inset) + 106px);
+}
+#performance > div {
+  display: flex;
+  justify-content: space-between;
+}
+#performance strong {
+  color: var(--ice);
+  font-weight: normal;
+}
+#performance #held-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 2em);
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+#held-keys kbd:first-child {
+  grid-column: 2;
+}
+#held-keys kbd:nth-child(2) {
+  grid-column: 1;
+}
+#held-keys .pressed {
+  background: var(--ice);
+  color: #04111e;
+  box-shadow: 0 0 10px #86eaff66;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  #performance {
+    width: 128px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  #performance #held-keys {
+    margin-top: 4px;
+  }
+  #held-keys kbd {
+    font-size: 13px;
+    padding: 1px;
+  }
+}
 .debug-panels {
   position: fixed;
   z-index: 3;
   inset: auto var(--inset) 10px;
   display: grid;
-  grid-template-columns: minmax(0, 17rem) minmax(0, 21rem);
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 21rem);
+  justify-content: end;
   align-items: end;
   gap: 12px;
   pointer-events: none;
@@ -72,11 +129,6 @@ body:has(#comms:not([hidden])) .debug-panel[open] {
 }
 
 @media (max-width: 580px) {
-  .debug-panels {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-
   .debug-panel[open] {
     grid-column: 1/-1;
     max-height: min(28dvh, calc(50dvh - 78px));
