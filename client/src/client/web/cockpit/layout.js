@@ -11,13 +11,13 @@ export function compartmentAt({ x, z }) {
 
 const obstacles = [];
 function block(x, z, width, depth, top = 5.2, bottom = 0, yaw = 0) {
+  // Ignore overhead lintels. All other fixtures block the standing player.
+  if (bottom >= 2.1 || top <= 0) return;
   obstacles.push({
     x,
     z,
     width,
     depth,
-    top,
-    bottom,
     c: Math.cos(yaw),
     s: Math.sin(yaw),
   });
@@ -103,46 +103,26 @@ export function tickDoors(doors, p, dt) {
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 // Remove only the component directed into a surface with outward unit normal n.
-function slide(v, nx, ny, nz) {
-  const inward = Math.min(0, v.x * nx + v.y * ny + v.z * nz);
+function slide(v, nx, nz) {
+  const inward = Math.min(0, v.x * nx + v.z * nz);
   v.x -= inward * nx;
-  v.y -= inward * ny;
   v.z -= inward * nz;
 }
 
 export function resolveContacts(p, velocity, doors) {
-  const bridge = p.z < 5.81;
-  const floor = 0.04 + radius;
-  const ceiling = (bridge ? 4.78 : 3.2) - radius;
-  if (p.y <= floor) velocity.y = Math.max(0, velocity.y);
-  if (p.y >= ceiling) velocity.y = Math.min(0, velocity.y);
-  p.y = clamp(p.y, floor, ceiling);
-  // Sloping shoulders of the bridge and corridor.
-  const corridor = Math.abs(p.x) < 2.25 && Math.abs(p.z - 14) > 1.1;
-  const limit = bridge ? 7.46 : corridor ? 4.95 : Infinity;
-  const overlap = Math.abs(p.x) + p.y + Math.SQRT2 * radius - limit;
-  if (overlap > 0) {
-    slide(velocity, -Math.sign(p.x) * Math.SQRT1_2, -Math.SQRT1_2, 0);
-    p.x -= (Math.sign(p.x) * overlap) / 2;
-    p.y -= overlap / 2;
-  }
-  // Project the sphere out along each contact normal, preserving tangential
-  // motion at walls, box corners and rotated furniture.
+  // Resolve the player's circular footprint entirely in the deck plane.
   for (const b of obstacles) {
     const x = b.c * (p.x - b.x) - b.s * (p.z - b.z);
     const z = b.s * (p.x - b.x) + b.c * (p.z - b.z);
     const dx = x - clamp(x, -b.width / 2, b.width / 2);
     const dz = z - clamp(z, -b.depth / 2, b.depth / 2);
-    const dy = p.y - clamp(p.y, b.bottom, b.top);
-    const d2 = dx * dx + dz * dz + dy * dy;
+    const d2 = dx * dx + dz * dz;
     if (d2 >= radius * radius || d2 === 0) continue;
     const d = Math.sqrt(d2);
     const nx = (b.c * dx + b.s * dz) / d;
-    const ny = dy / d;
     const nz = (b.c * dz - b.s * dx) / d;
-    slide(velocity, nx, ny, nz);
+    slide(velocity, nx, nz);
     p.x += nx * (radius - d);
-    p.y += ny * (radius - d);
     p.z += nz * (radius - d);
   }
   for (const { center, along, normal, right } of doors) {

@@ -18,16 +18,7 @@ One image from the World Source at a moment in time.
 The player's position, yaw and pitch relative to the spaceship. Moving the Cabin Viewpoint changes the view through a Window without moving the viewpoint in the outside world.
 
 **Cabin Movement**:
-The player's free movement inside the spaceship in zero gravity. Turning changes the direction of Thrust while preserving the player's existing motion relative to the ship.
-
-**Thrust**:
-The player's acceleration along their own forward, right and up axes, even when upside down.
-
-**Drift**:
-The player's continued motion relative to the spaceship after Thrust stops. A collision removes motion into the surface while preserving motion along it.
-
-**Braking**:
-The gradual reduction of the player's speed relative to the spaceship, regardless of which way the player faces.
+Walking on the spaceship deck. The player can look up and down while walking in the direction they face, step sideways or back up. Walking stops as soon as the player releases the movement controls.
 
 **Bridge Viewpoint**:
 The starting Cabin Viewpoint behind the pilot seat, facing the bridge Window with Alice-01 in view. It is also the return point when the player resets their position.

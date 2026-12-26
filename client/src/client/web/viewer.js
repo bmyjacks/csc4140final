@@ -120,7 +120,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   for (const panel of document.querySelectorAll(".debug-panel"))
     panel.open = params.has("debug");
-  const { createRenderer } = await import("./renderer.js?v=p3");
+  const { createRenderer } = await import("./renderer.js?v=p6");
   const frameStream = framesURL();
   frameEndpoint.replaceChildren(
     frameStream.origin,
@@ -135,7 +135,7 @@ async function start() {
   const sky = exterior();
   let updateFlightStats, hud;
   if (renderer.flight) {
-    const { createHud } = await import("./hud.js?v=p7");
+    const { createHud } = await import("./hud.js?v=p8");
     document.querySelector("#flight-hint").hidden = false;
     hud = createHud(canvas, renderer, feeds.signal, sky, sounds);
     updateFlightStats = flightStats(renderer.flight.velocity);

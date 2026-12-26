@@ -6,17 +6,19 @@ import {
   color,
   fwidth,
   max,
+  min,
   positionView,
   positionWorld,
+  smoothstep,
   texture,
   uniform,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
-import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p1";
+import { loadCabin, setBridgeGlass, setLoungeGlass } from "./cabin.js?v=p3";
 import { bindAlice, bridgeHeading } from "./cockpit/alice.js";
-import { bridgePose, createFlight } from "./cockpit/flight.js?v=p3";
+import { bridgePose, createFlight } from "./cockpit/flight.js?v=p4";
 import { bindStations } from "./cockpit/stations.js?v=p3";
 import { effects } from "./cockpit/effects.js?v=p2";
 import { compartmentAt } from "./cockpit/layout.js";
@@ -175,10 +177,10 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
     let slopes = ray.xy.div(max(ray.z.negate(), 0.0001));
     if (crop) slopes = slopes.sub(vec2(crop.getCenter(new THREE.Vector2())));
     const coords = slopes.mul(focal).add(0.5);
-    const outside = ray.z
-      .greaterThanEqual(0)
-      .or(coords.lessThan(0).any())
-      .or(coords.greaterThan(1).any());
+    // Square the linear-light gain so the visible fade eases into black.
+    const edge = min(coords, coords.oneMinus());
+    const fade = smoothstep(0, 0.1, edge.x).mul(smoothstep(0, 0.1, edge.y));
+    const coverage = ray.z.lessThan(0).select(fade.mul(fade), 0);
     const video = Fn(() => {
       const sample = map.sample(coords).level(0);
       if (!bicubic) return sample;
@@ -191,15 +193,14 @@ export async function createRenderer(canvas, { bicubic = true, view } = {}) {
       });
       return result;
     })();
-    // The local effects cover the whole aperture, including rays outside
-    // the video. Only the bridge video has the ten-degree upward tilt.
+    // Only the bridge video has the ten-degree upward tilt.
     const overlay =
       fx &&
       ((view, offset) =>
         fx.glass(view, offset, (small ? ray : d).normalize(), small));
     return {
       exterior: ready.select(video.rgb, color(0x0c1017)),
-      outside,
+      coverage,
       overlay,
     };
   }

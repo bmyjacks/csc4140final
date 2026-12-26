@@ -39,7 +39,7 @@ function bridgeTint(glass, exterior) {
   return mix(exterior, tint, opacity);
 }
 
-export function setBridgeGlass(glass, { exterior, outside, overlay }) {
+export function setBridgeGlass(glass, { exterior, coverage, overlay }) {
   const material = new THREE.MeshBasicNodeMaterial();
   // The GLB pane is translated, with local axes aligned to the ship. Push
   // the opaque image behind the wings along each ray, preserving the outline.
@@ -47,21 +47,20 @@ export function setBridgeGlass(glass, { exterior, outside, overlay }) {
   material.positionNode = positionGeometry.add(
     sight.mul(float(1.1).div(sight.z.negate().max(0.01))),
   );
-  const view = outside.select(color(0xff00ff), bridgeTint(glass, exterior));
-  material.colorNode = overlay ? overlay(view, positionGeometry.xy) : view;
+  const view = bridgeTint(glass, exterior);
+  const pane = overlay ? overlay(view, positionGeometry.xy) : view;
+  material.colorNode = pane.mul(coverage);
   glass.material.dispose();
   glass.material = material;
 }
 
-export function setLoungeGlass(glass, { exterior, outside, overlay }) {
+export function setLoungeGlass(glass, { exterior, coverage, overlay }) {
   const material = new THREE.MeshBasicNodeMaterial();
   // The round opening has a 54 cm radius in the local ZY plane.
   const rim = smoothstep(0.43, 0.54, positionGeometry.zy.length());
   const tinted = mix(exterior, color(0x8eb6cf), rim.mul(0.105).add(0.026));
-  const view = outside.select(color(0xff00ff), tinted);
-  material.colorNode = overlay
-    ? overlay(view, positionGeometry.zy.mul(4))
-    : view;
+  const pane = overlay ? overlay(tinted, positionGeometry.zy.mul(4)) : tinted;
+  material.colorNode = pane.mul(coverage);
   glass.material.dispose();
   glass.material = material;
 }

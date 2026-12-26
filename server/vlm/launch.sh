@@ -10,8 +10,9 @@ venv="$work_dir/qwen4-venv"
 # SGLang PR #55182 adds support for the official Qwen4 checkpoint config.
 sglang_source="sglang @ git+https://github.com/sgl-project/sglang.git@a790f5cd1cd386e7e5297197d3b1366f32b56762#subdirectory=python"
 export CUDA_VISIBLE_DEVICES=0
-export HF_HOME="/opt/dlami/nvme/hf"
-export UV_CACHE_DIR="/opt/dlami/nvme/uv-cache"
+# Transformers writes the checkpoint's custom processor into its module cache.
+export HF_HOME="$work_dir/hf-$(id -u)"
+export UV_CACHE_DIR="$work_dir/uv-cache-$(id -u)"
 
 if [[ ! -f "$model_path/config.json" ]]; then
 	echo "Qwen4 weights not found at $model_path. Run bash infra/download-vlm.sh pull or download first." >&2

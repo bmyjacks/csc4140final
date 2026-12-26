@@ -188,7 +188,14 @@ test("the console checks side, height, distance, orientation and exact deadline"
   assert.equal(storm.active, false);
 });
 
-test("from the pilot aisle, zero-g flight can reach the shield through both hatches within 20 seconds", () => {
+test("shield directions lead a standing player around the lounge table", () => {
+  const p = { x: 8, y: 1.81, z: 14 };
+  const [, , aisle, label] = waypoint(p);
+  assert.equal(label, "Around table");
+  assert.equal(waypoint({ ...p, z: aisle })[3], "Lounge exit");
+});
+
+test("walking from the pilot aisle reaches the shield through both hatches within 20 seconds", () => {
   const position = { x: 0, y: 1.81, z: -1.38 };
   const velocity = { x: 0, y: 0, z: 0 };
   const doors = [
@@ -208,20 +215,18 @@ test("from the pilot aisle, zero-g flight can reach the shield through both hatc
   trip.update(0, true);
   assert.equal(trip.update(4000, true), "warning");
   let frames = 0;
-  const thrust = (direction, seconds, brake = false) => {
+  const walk = (direction, seconds) => {
     for (let i = 0; i < seconds * 60; i++) {
       tickDoors(doors, position, 1 / 60);
-      advance(position, velocity, direction, brake, doors, 1 / 60);
+      advance(position, velocity, direction, doors, 1 / 60);
       trip.update(4000 + (++frames * 1000) / 60, true);
     }
   };
   assert.equal(waypoint(position)[3], "Aft hatch");
-  thrust({ x: 0, y: 0, z: 1 }, 5.05);
-  thrust(west, 0.6, true);
+  walk({ x: 0, z: 1 }, 4.8);
   assert.equal(waypoint(position)[3], "Equipment Room");
   assert.equal(canDeploy(position, west), false);
-  thrust(west, 1.75);
-  thrust(west, 0.6, true);
+  walk(west, 1.6);
   assert.ok(trip.storm.deploy(position, west));
   assert.ok(trip.storm.remaining > 10);
 });

@@ -59,7 +59,7 @@ export function lightMeter() {
   return (frame, now) => {
     if (!ctx || now - last < 125) return;
     // Meter the borrowed source frame before it closes. Neither glass nor
-    // the magenta coverage mask should contribute to cabin illumination.
+    // the edge fade should contribute to cabin illumination.
     const w = frame.displayWidth,
       h = frame.displayHeight;
     const width = Math.min(w * 0.445, (h * 16) / 9);

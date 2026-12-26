@@ -15,15 +15,9 @@ function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} ≠ ${expected}`);
 }
 
-// Drive geometry checks with a fresh velocity for each requested displacement.
 function move(p, delta, doors) {
-  const seconds = Math.hypot(delta.x, delta.y, delta.z) / 3.2;
-  const velocity = {
-    x: delta.x / seconds,
-    y: delta.y / seconds,
-    z: delta.z / seconds,
-  };
-  advance(p, velocity, idle, false, doors, seconds);
+  const seconds = Math.hypot(delta.x, delta.z) / maxSpeed;
+  advance(p, { ...idle }, delta, doors, seconds);
 }
 
 // Read the actual node names and local translations without loading textures.
@@ -109,133 +103,103 @@ test("bridge and lounge hatches never open together at maximum speed", () => {
   }
 });
 
-test("the lounge porthole stops flight above the sofa", () => {
+test("walk around the lounge table to the sofa facing the porthole", () => {
   const { p, travel } = setup();
-  const [x, y, z] = nodes.find((n) => n.name === "LoungeGlass").translation;
-  travel(0, y - p.y, z - p.z);
-  travel(x + 1, 0, 0);
-  assert.ok(p.x > x - 0.5 && p.x <= x - radius);
-  near(p.y, y);
+  const [x, , z] = nodes.find((n) => n.name === "LoungeGlass").translation;
+  travel(0, 0, z - p.z);
+  travel(9, 0, 0);
+  near(p.x, 6.53 - radius);
+  travel(0, 0, 1.8);
+  travel(8 - p.x, 0, 0);
+  travel(0, 0, -1.8);
+  travel(2, 0, 0);
+  near(p.x, 8.61 - radius);
+  assert.ok(p.x < x);
+  near(p.y, 1.81);
   near(p.z, z);
 });
 
-test("both instrument cabinets support the player below the bridge window", () => {
+test("low cabinets block the player even below eye level", () => {
   for (const side of [-1, 1]) {
-    const { p, travel } = setup();
-    travel(0, 0.6, 0);
-    travel(side * 2.17, 0, 0);
-    travel(0, 0, -4.03 - p.z);
-    near(p.z, -4.03);
-    travel(0, -3, 0);
-    near(p.y, 0.763 + radius);
+    const { doors } = setup();
+    const p = { x: side * 1.59, y: 1.81, z: -3.1 };
+    move(p, { x: 0, z: -1 }, doors);
+    assert.ok(p.z >= -3.57 + radius - 1e-8);
+    near(p.y, 1.81);
   }
 });
 
-test("floor, ceiling and lintel bound vertical motion", () => {
-  const { p, travel } = setup();
-  travel(0, -6, 0);
-  assert.ok(p.y >= 0.32);
-  travel(0, 8, 0);
-  assert.ok(p.y > 4 && p.y < 5);
-  travel(0, 0, 5);
-  assert.ok(p.z < 5.6);
-  travel(0, -2.6, 0);
-  travel(0, 0, 5);
-  assert.ok(p.z > 9);
-  travel(0, 4, 0);
-  assert.ok(p.y > 2.6 && p.y < 3.2);
+test("walking follows heading and ignores vertical input", () => {
+  const { p, doors } = setup();
+  const v = { ...idle, y: 2 };
+  advance(p, v, { x: 0, y: 10, z: -1 }, doors, 0.5, Math.PI / 2);
+  near(p.x, -1.6);
+  near(p.z, 3.12);
+  near(p.y, 1.81);
+  near(v.y, 0);
 });
 
-test("a seat blocks forward travel but can be flown over; glass permits sliding", () => {
+test("vertical input alone cannot lift the player or carry momentum", () => {
+  const { p, doors } = setup();
+  const v = { x: 1, y: 3, z: 1 };
+  const start = { ...p };
+  advance(p, v, { x: 0, y: 1, z: 0 }, doors, 1);
+  assert.deepEqual(p, start);
+  assert.deepEqual(v, idle);
+});
+
+test("the seat blocks forward travel and allows sliding sideways", () => {
   const { p, travel } = setup();
-  travel(0, -0.4, 0);
   travel(0, 0, -8);
   assert.ok(p.z > -2 && p.z < -1.5);
-  travel(0, 1, 0);
-  travel(0, 0, -8);
-  assert.ok(p.z < -4 && p.z > -4.8);
   const z = p.z;
-  travel(1.2, 0, -1.2);
-  assert.ok(p.x > 1.19);
-  assert.ok(Math.abs(p.z - z) < 0.001);
+  travel(0.3, 0, -0.3);
+  near(p.x, 0.3);
+  near(p.z, z);
+  near(p.y, 1.81);
 });
 
-test("thrust, drift and braking distances are independent of frame rate", () => {
+test("walking speed and immediate stop are independent of frame rate", () => {
   for (const fps of [16, 30, 60, 120]) {
     const { p, doors } = setup();
     const v = { ...idle };
-    for (let i = 0; i < fps; i++) advance(p, v, right, false, doors, 1 / fps);
-    near(v.x, 3.2);
-    near(p.x, 1.6);
-    for (let i = 0; i < fps / 2; i++)
-      advance(p, v, idle, false, doors, 1 / fps);
+    for (let i = 0; i < fps; i++) advance(p, v, right, doors, 1 / fps);
     near(v.x, 3.2);
     near(p.x, 3.2);
-    for (let i = 0; i < fps / 2; i++)
-      advance(p, v, right, true, doors, 1 / fps);
+    advance(p, v, idle, doors, 1 / fps);
     near(v.x, 0);
-    near(p.x, 4);
+    near(p.x, 3.2);
   }
 });
 
-test("braking stops within a step, never reverses or applies held thrust", () => {
-  for (const speed of [0.8, 1.6, 3.2, 0.023]) {
-    const { p, doors } = setup();
-    const v = { ...idle, x: speed };
-    advance(p, v, right, true, doors, 0.57);
-    near(v.x, 0);
-    near(p.x, speed ** 2 / (2 * 6.4));
-  }
-});
-
-test("diagonal thrust shares one acceleration and speed budget", () => {
+test("diagonal walking shares one speed budget", () => {
   const { p, doors } = setup();
   const v = { ...idle };
   const diagonal = { x: 1, y: 1, z: -1 };
-  advance(p, v, diagonal, false, doors, 0.5);
-  near(Math.hypot(v.x, v.y, v.z), 1.6);
-  advance(p, v, diagonal, false, doors, 0.7);
+  advance(p, v, diagonal, doors, 0.5);
   near(Math.hypot(v.x, v.y, v.z), 3.2);
-  near(v.x, v.y);
+  near(v.y, 0);
   near(v.x, -v.z);
 });
 
-test("opposing thrust crosses zero and reverses direction", () => {
+test("reversing direction takes effect immediately", () => {
   const { p, doors } = setup();
   const v = { ...idle, x: -1.6 };
-  advance(p, v, right, false, doors, 0.5);
-  near(v.x, 0);
-  near(p.x, -0.4);
-  advance(p, v, right, false, doors, 0.5);
-  near(v.x, 1.6);
+  advance(p, v, right, doors, 0.5);
+  near(v.x, 3.2);
+  near(p.x, 1.6);
+  advance(p, v, { x: -1, z: 0 }, doors, 0.5);
+  near(v.x, -3.2);
   near(p.x, 0);
 });
 
-test("impacts cancel inward velocity and preserve sliding after contact", () => {
-  const { doors } = setup();
-  const p = { x: 0, y: 2.8, z: -4 };
-  const v = { x: 1, y: 0, z: -2 };
-  advance(p, v, idle, false, doors, 0.5);
-  near(v.z, 0);
-  near(v.x, 1);
-  advance(p, v, idle, false, doors, 0.5);
-  near(p.x, 1);
-  near(p.z, -4.28);
-  advance(p, v, { ...idle, z: 1 }, false, doors, 0.1);
-  near(v.z, 0.32);
-  v.y = 2;
-  advance(p, v, idle, false, doors, 1);
-  near(v.y, 0);
-  near(v.x, 1);
-});
-
-test("drift into a closed hatch does not resume when the panels open", () => {
+test("opening a hatch after key release leaves the player stationary", () => {
   const { p, doors } = setup();
   const v = { ...idle, z: 3.2 };
-  advance(p, v, idle, false, doors, 1);
+  advance(p, v, { x: 0, z: 1 }, doors, 1);
   near(v.z, 0);
   const stoppedAt = p.z;
   tickDoors(doors, p, 1);
-  advance(p, v, idle, false, doors, 1);
+  advance(p, v, idle, doors, 1);
   near(p.z, stoppedAt);
 });

@@ -1,4 +1,4 @@
-import { bindFlight } from "./cockpit/flight.js?v=p3";
+import { bindFlight } from "./cockpit/flight.js?v=p4";
 import { survey } from "./cockpit/survey.js?v=p2";
 import { clockText, duration, voyage } from "./cockpit/voyage.js?v=p5";
 import { bindHelm, canSteer } from "./cockpit/helm.js?v=p6";
@@ -10,7 +10,7 @@ const briefing = [
   "Welcome back, Navigator. Did you sleep well?\nI’m Alice-01, your onboard robot.",
   "We’re about to explore an uncharted star system.\nReady for your first photo survey?",
   "We jump every 90 seconds. Take a photo before each jump.\nApproach the pilot seat and press Enter to take the helm.",
-  "Click the scene to explore. Use WASD to thrust and X to brake.\nPress F to photograph the view through either window.",
+  "Click the scene to explore. Use WASD to walk and the mouse to look around.\nPress F to photograph the view through either window.",
   "I’ll save your photos in the Exploration Journal.\nPress J to open it.",
 ];
 
@@ -443,7 +443,7 @@ export function createHud(canvas, renderer, signal, sky, sounds) {
 
   for (const _ of briefing) steps.append(document.createElement("i"));
   transmit(briefing[0]);
-  // In drag-to-look mode, blurring the canvas would release held thrust keys.
+  // In drag-to-look mode, blurring the canvas would release movement keys.
   for (const button of [interact, comms]) {
     button.addEventListener(
       "mousedown",

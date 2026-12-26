@@ -62,22 +62,22 @@ export function supernova(trigger = 120) {
   };
 }
 
-// Guide a floating player through the low hatch openings and around furniture.
-export function waypoint({ x, y, z }) {
+// Guide the player through the hatches and around furniture.
+export function waypoint({ x, z }) {
   if (z < 5.81) {
-    if (z < 4.8 && (y > 2.2 || Math.abs(x) > 0.76))
+    if (z < 4.8 && Math.abs(x) > 0.76)
       return [0, 1.6, 4.8, "Line up with aft hatch"];
     return [0, 1.6, 6.6, "Aft hatch"];
   }
   if (x > 2.44) {
     const aisle = 14 + (z >= 14 ? 1.78 : -1.78);
-    if (x > 7.78 && Math.abs(z - 14) < 1.57 && y < 1.35)
+    if (x > 7.78 && Math.abs(z - 14) < 1.57)
       return [8.04, 1.6, aisle, "Around table"];
     if (x > 6.22) return [5.85, 1.6, aisle, "Lounge exit"];
     return [1, 1.6, 14, "Central passage"];
   }
   if (x >= -2.44) {
-    if (Math.abs(z - 14) > 0.65 || y > 2.2) return [0, 1.6, 14, "Junction"];
+    if (Math.abs(z - 14) > 0.65) return [0, 1.6, 14, "Junction"];
     return [-3.4, 1.6, 14, "Equipment Room"];
   }
   if (x < consolePosition.x + 0.4)

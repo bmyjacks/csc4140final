@@ -1,13 +1,13 @@
 import { Vector3 } from "three/webgpu";
 import { bridgeHeading } from "./alice.js";
-import { bindDoors, tickDoors } from "./layout.js";
-import { advance } from "./motion.js";
+import { bindDoors, tickDoors } from "./layout.js?v=walk";
+import { advance, eyeHeight } from "./motion.js?v=walk";
 
 const pitchLimit = Math.PI / 2 - 0.001;
 const sensitivity = 0.002;
 
 export function bridgePose(camera, heading = 0) {
-  camera.position.set(0, 1.81, 3.12);
+  camera.position.set(0, eyeHeight, 3.12);
   camera.rotation.set(0.022, heading, 0, "YXZ");
 }
 
@@ -37,15 +37,8 @@ export function createFlight(camera, ship) {
   function tick(seconds) {
     const dt = Math.min(seconds, 0.1);
     tickDoors(doors, camera.position, dt);
-    const down = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    direction.set(
-      axis("KeyD", "KeyA"),
-      Number(keys.has("Space")) - Number(down),
-      axis("KeyS", "KeyW"),
-    );
-    // Only new thrust follows the camera. Existing momentum stays in ship space.
-    direction.applyQuaternion(camera.quaternion);
-    advance(camera.position, velocity, direction, keys.has("KeyX"), doors, dt);
+    direction.set(axis("KeyD", "KeyA"), 0, axis("KeyS", "KeyW"));
+    advance(camera.position, velocity, direction, doors, dt, camera.rotation.y);
   }
 
   function reset() {
@@ -56,34 +49,22 @@ export function createFlight(camera, ship) {
 
   function previewHelm() {
     reset();
-    camera.position.set(0, 1.81, -1.38);
+    camera.position.set(0, eyeHeight, -1.38);
     camera.rotation.set(0, 0, 0);
   }
   return { keys, velocity, look, level, reset, tick, previewHelm };
 }
 
-const controls = new Set([
-  "KeyW",
-  "KeyA",
-  "KeyS",
-  "KeyD",
-  "Space",
-  "ShiftLeft",
-  "ShiftRight",
-  "KeyX",
-  "KeyR",
-  "Home",
-]);
+const controls = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyR", "Home"]);
 
 export function bindFlight(canvas, flight, hint, signal, interact, blocked) {
   const locked = () => document.pointerLockElement === canvas;
   let dragMode = false;
   const active = () =>
     !blocked() && (locked() || (dragMode && document.activeElement === canvas));
-  const instructions =
-    "Click to explore. WASD applies thrust. Hold X to brake.";
+  const instructions = "Click to explore. Use WASD to walk.";
   const help =
-    "Space / Shift thrust up and down. Hold X to brake. R levels. Home resets. Esc releases controls and keeps drift.";
+    "WASD to walk. R levels the view. Home resets. Esc releases controls.";
   const release = () => {
     flight.keys.clear();
     dragMode = false;

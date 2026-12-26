@@ -7,10 +7,10 @@ stable_audio_dir="$work_dir/stable-audio-3"
 venv="$stable_audio_dir/.venv"
 
 export CUDA_VISIBLE_DEVICES=0
-export HF_HOME="/opt/dlami/nvme/hf"
-export HF_HUB_CACHE="$HF_HOME/hub"
+export HF_HOME="$work_dir/hf-$(id -u)"
+export HF_HUB_CACHE="/opt/dlami/nvme/hf/hub"
 export HF_HUB_OFFLINE=1
-export UV_CACHE_DIR="/opt/dlami/nvme/uv-cache"
+export UV_CACHE_DIR="$work_dir/uv-cache-$(id -u)"
 
 mkdir -p "$work_dir"
 if [[ ! -f "$stable_audio_dir/pyproject.toml" || ! -f "$stable_audio_dir/stable_audio_3/model.py" ]]; then

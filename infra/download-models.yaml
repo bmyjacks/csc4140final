@@ -22,3 +22,21 @@
         cmd: "download-sfx.sh {{ model_source | quote }}"
         executable: /bin/bash
       tags: sfx
+
+    - name: Find offline audio model manifests
+      ansible.builtin.find:
+        paths:
+          - /opt/dlami/nvme/hf/hub/models--stabilityai--stable-audio-3-small-sfx/trees
+          - /opt/dlami/nvme/hf/hub/models--google--t5gemma-b-b-ul2/trees
+        patterns: "*.json"
+      register: audio_manifests
+      tags: sfx
+
+    - name: Make audio manifests readable alongside the cached model files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        mode: "0644"
+      loop: "{{ audio_manifests.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      tags: sfx

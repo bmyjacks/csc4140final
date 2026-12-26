@@ -10,16 +10,24 @@
     - name: Set up the SGLang environment
       environment:
         UV_CACHE_DIR: "{{ uv_cache }}"
+        UV_PYTHON_INSTALL_DIR: "{{ data_dir }}/uv-python"
       block:
-        - name: Create the SGLang virtual environment
+        - name: Check for an existing interpreter under root's home
+          ansible.builtin.stat:
+            path: "{{ venv }}/bin/python"
+            follow: false
+          register: venv_python
+
+        - name: Create or relink the SGLang environment without removing installed packages
           ansible.builtin.command:
             argv:
               - /usr/local/bin/uv
               - venv
+              - --allow-existing
               - --python
               - "3.12"
               - "{{ venv }}"
-            creates: "{{ venv }}/bin/python"
+          when: not venv_python.stat.exists or (venv_python.stat.lnk_source | default('')).startswith('/root/')
 
         - name: Install SGLang and client dependencies
           ansible.builtin.command:
@@ -32,5 +40,7 @@
               - --prerelease=allow
               - "sglang[diffusion]"
               - msgspec
+              - "Pillow>=11,<14"
               - websocket-client
+              - "websockets>=15,<18"
           when: not ansible_check_mode

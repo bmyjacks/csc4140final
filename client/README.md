@@ -18,7 +18,7 @@ its origin to the relay with `--origin`, for example
 ## Photo survey
 
 Click Alice-01’s panel or the scene, or press **Enter**, to advance the five
-transmissions. **Begin survey** unlocks zero-gravity flight. The HUD shows
+transmissions. **Begin survey** lets you walk around the ship. The HUD shows
 your current compartment, the exterior feed status, the sector and its
 photo objective. Press **H** to hide or show the HUD. The pause, photo and
 journal buttons and debug panels remain accessible.
@@ -32,7 +32,7 @@ alerts, journal entries and photo captions are never sent to speech synthesis.
 After the briefing, face Alice-01 on the bridge within 3.35 m, including
 vertical distance. Press **Enter**, click her prompt or click the robot
 for a short reminder. With the mouse locked, aim at her with the center of
-the view. You can keep flying. Timed announcements take priority. Alice
+the view. You can keep walking. Timed announcements take priority. Alice
 tracks your position and gestures during transmissions. The system’s
 reduced-motion setting keeps her gaze while suppressing idle motion,
 blinking, speaking gestures and light pulses.
@@ -53,7 +53,7 @@ including return visits to the same sector.
 
 Press **P** or click **Pause** during exploration, at the helm or mid-jump.
 Both windows, their lighting, the jump and the mission clocks hold. You
-can still fly around the cabin and read the journal. The shutter and
+can still walk around the cabin and read the journal. The shutter and
 steering are disabled. Close the journal to resume. The supernova
 emergency, briefing and mission report do not allow manual pause.
 
@@ -65,8 +65,8 @@ with zero displayed FPS and a rising frame age.
 
 ### Manual helm
 
-Fly within 1.65 m of the central pilot seat. Press **Enter**, click the
-seat or use **Take the helm**. Boarding stops drift. Use **WASD** to steer.
+Walk within 1.65 m of the central pilot seat. Press **Enter**, click the
+seat or use **Take the helm**. Use **WASD** to steer.
 The flight stick and indicator show your keyboard input.
 **F** records a Helm view. Press **Enter** or click **Leave helm** to return
 to your previous position and orientation at rest.
@@ -156,12 +156,12 @@ Select the World Source at relay startup with `--mode lingbot` or `--mode time`.
 sources use the same glass projection. In LingBot mode,
 **Input debug → Relay input** reads **Helm ready**. You can explore during
 startup and between batches; the glass holds the last available frame.
-Free flight in the cabin never steers the exterior camera.
+Walking in the cabin never steers the exterior camera.
 
 The bridge and lounge pick up light from the same video. The viewer
 samples the center of the source up to eight times a second and smooths
 the color in linear light. The lighting holds between frames. Glass tint,
-magenta outside the source coverage and HUD graphics stay out of the
+the edge fade and HUD graphics stay out of the
 measurement. Jump and emergency lighting take priority.
 
 The viewer loads Three.js 0.183.2 from jsDelivr, so the first load needs
@@ -176,20 +176,16 @@ After the briefing, click the scene to capture
 the mouse. In browsers that deny pointer lock, click to focus and drag with
 the left mouse button to look around. Press Escape to release the controls.
 
-| Control       | Action                                                |
-| ------------- | ----------------------------------------------------- |
-| W / S, A / D  | Thrust forward / backward, left / right               |
-| Space / Shift | Thrust up / down relative to the player               |
-| Mouse         | Look around with a level horizon                      |
-| Hold X        | Brake to a stop while looking around                  |
-| R             | Level the camera while keeping its horizontal heading |
-| Home          | Return to the starting bridge pose at rest            |
+| Control      | Action                                                |
+| ------------ | ----------------------------------------------------- |
+| W / S, A / D | Walk forward / backward, left / right                 |
+| Mouse        | Look around with a level horizon                      |
+| R            | Level the camera while keeping its horizontal heading |
+| Home         | Return to the starting bridge pose at rest            |
 
-Thrust follows the camera. It adds 3.2 m/s² up to
-a total speed of 3.2 m/s, including diagonals. Release the keys to drift
-at constant velocity. Turning, leveling and pressing Escape preserve that
-velocity. Hold the opposite direction to slow down and reverse, or hold
-X to brake at 6.4 m/s². From full speed, allow 0.5 seconds and 0.8 m to stop.
+Walk at 3.2 m/s, including diagonally. Turning changes your heading.
+Looking up or down keeps your eyes at 1.81 m and your feet on the deck.
+Release the movement keys, press Escape or open the journal to stop immediately.
 
 **Input debug** shows speed and velocity in ship coordinates, in m/s.
 Positive X points toward the ship’s right side, positive Y points up
@@ -199,13 +195,13 @@ Start behind the pilot seat. On narrow screens, the initial view and
 **Home** turn slightly toward Alice-01. Turn around to find the automatic bridge
 hatch, then follow the corridor to the facing lounge and equipment room
 hatches. Turn left into the crew lounge to see the round porthole above
-the sofa. A 0.32 m sphere slides against simplified walls and furniture.
-Contact cancels velocity into the surface and preserves drift along it.
+the sofa. Walk around the coffee table to get closer. Your 0.32 m radius
+allows you to slide along walls and furniture while moving diagonally.
 Small details and decorations have no individual colliders.
 
 For fixed-camera checks, use the [pilot seat](http://127.0.0.1:8080/?view=pilot)
 or [bridge](http://127.0.0.1:8080/?view=bridge). Both fit a centered crop of
-the source to the window and skip flight controls and the photo survey.
+the source to the window and skip walking controls and the photo survey.
 
 ### Time-mode test
 
@@ -217,11 +213,11 @@ uv run python -m server.relay --mode time
 ```
 
 Finish the briefing. Look for **STREAMING** and a moving clock. Press **F**
-on the bridge, then fly into the lounge and approach
-the porthole at about 2 m above the deck. The clock should still be advancing
+on the bridge, then walk into the lounge and face
+the porthole above the sofa. The clock should still be advancing
 and readable left to right. Press WASD and compare the keys in the window
 with **Input debug**. Take a lounge photo and check both entries with **J**.
-Stop the relay and check that flight continues with the last image in the
+Stop the relay and check that you can still walk with the last image in the
 window while the countdown pauses. Restart the relay to resume playback.
 
 ### Exterior projection
@@ -231,11 +227,12 @@ in LingBot and Time modes. Each ray from the eye through the glass selects
 a direction relative to that window. The bridge looks forward (−Z), tilted
 10° up to clear the helm. The lounge looks level toward +X, with +Z to the
 right. The same landmark can appear ahead in both rooms. The automatic
-hatches keep the two views separate at normal flight speeds.
+hatches keep the two views separate as you walk.
 
 The camera has a 54° vertical field of view. Each window assumes 90° of
-horizontal source coverage. **Magenta** marks directions outside the source
-image. The stream has no depth, so the exterior is treated as distant.
+horizontal source coverage. The image fades to black over the outer 10% of
+each edge and stays black beyond it. The stream has no depth, so the exterior
+is treated as distant.
 Cabin movement never changes LingBot's location.
 
 The viewer uses WebGPU bicubic filtering when enlarging the video.
